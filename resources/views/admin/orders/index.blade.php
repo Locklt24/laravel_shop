@@ -24,6 +24,8 @@
             </span>
         </header>
 
+        @include('partials.admin-nav')
+
         @if (session('success'))
             <div class="notice notice--success" role="status">{{ session('success') }}</div>
         @endif

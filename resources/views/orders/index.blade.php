@@ -19,7 +19,7 @@
                 <h1>Đơn hàng của tôi</h1>
                 <p>Theo dõi hành trình những món đồ đang trên đường đến với bạn.</p>
             </div>
-            <a class="orders-heading__link" href="{{ route('products') }}">
+            <a class="orders-heading__link" href="{{ route('home') }}#san-pham">
                 Khám phá sản phẩm <span aria-hidden="true">↗</span>
             </a>
         </div>
@@ -34,7 +34,7 @@
                 <span class="eyebrow">Hành trình mới đang chờ</span>
                 <h2>Bạn chưa có đơn hàng nào</h2>
                 <p>Khi bạn đặt hàng, thông tin và trạng thái đơn sẽ được lưu tại đây.</p>
-                <a class="button button--dark" href="{{ route('products') }}">
+                <a class="button button--dark" href="{{ route('home') }}#san-pham">
                     Bắt đầu mua sắm <span aria-hidden="true">→</span>
                 </a>
             </div>

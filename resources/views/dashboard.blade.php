@@ -72,7 +72,7 @@
                     <span class="account-shortcut__arrow" aria-hidden="true">↗</span>
                 </a>
 
-                <a class="account-shortcut" href="{{ route('products') }}">
+                <a class="account-shortcut" href="{{ route('home') }}#san-pham">
                     <span class="account-shortcut__icon account-shortcut__icon--sage" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none">
                             <path d="M4 8.5 12 4l8 4.5v9L12 22l-8-4.5v-9Z" />

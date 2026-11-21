@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\ProductVariant;
+use App\Models\User;
 use Database\Seeders\ProductSeeder;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -50,9 +51,12 @@ class ProductControllerTest extends TestCase
         ProductVariant::factory()->for($product)->create(['color' => 'Green', 'size' => 'L', 'stock' => 2]);
         ProductVariant::factory()->for($product)->create(['color' => 'Red', 'size' => 'XL', 'stock' => 0]);
 
-        $response = $this->get(route('products'));
+        $response = $this->get(route('home'));
 
-        $response->assertSee(route('products.show', $product), false)
+        $response->assertSeeText('Mặc đẹp.')
+            ->assertSeeText('Tất cả sản phẩm')
+            ->assertSee('id="san-pham"', false)
+            ->assertSee(route('products.show', $product), false)
             ->assertSeeText('Xem sản phẩm và chọn size')
             ->assertSeeText('Còn lại: 5')
             ->assertDontSeeText('Còn lại: 99')
@@ -86,6 +90,24 @@ class ProductControllerTest extends TestCase
             ->assertSee(Storage::disk('r2')->url($galleryImage->path), false)
             ->assertSee('data-gallery-thumbnail', false)
             ->assertSee('galleryMainImage.src = thumbnail.dataset.imageUrl', false);
+    }
+
+    public function test_product_detail_does_not_offer_favorites(): void
+    {
+        $product = Product::factory()->create();
+        $this->actingAs(User::factory()->create());
+
+        $this->get(route('products.show', $product))
+            ->assertDontSeeText('Yêu thích')
+            ->assertDontSeeText('Thêm vào yêu thích');
+    }
+
+    public function test_wishlist_routes_are_no_longer_available(): void
+    {
+        $product = Product::factory()->create();
+
+        $this->get('/yeu-thich')->assertNotFound();
+        $this->post('/san-pham/'.$product->id.'/yeu-thich')->assertNotFound();
     }
 
     public function test_renders_color_size_selection_and_safe_variant_data_on_the_product_detail_page(): void
@@ -135,7 +157,7 @@ class ProductControllerTest extends TestCase
         $expensive = Product::factory()->create(['name' => 'Áo đắt', 'price' => 500000]);
         ProductVariant::factory()->for($expensive)->create(['stock' => 0]);
 
-        $response = $this->get(route('products', [
+        $response = $this->get(route('home', [
             'availability' => 'in',
             'min_price' => 90000,
             'max_price' => 150000,
@@ -144,5 +166,27 @@ class ProductControllerTest extends TestCase
 
         $response->assertSeeText('Áo rẻ')
             ->assertDontSeeText('Áo đắt');
+    }
+
+    public function test_legacy_product_listing_url_redirects_to_home_and_preserves_filters(): void
+    {
+        $query = ['keyword' => 'Áo', 'sort' => 'price_asc'];
+
+        $this->get(route('products', $query))
+            ->assertRedirect(route('home', $query).'#san-pham');
+    }
+
+    public function test_showing_a_product_tracks_recently_viewed_products_in_session(): void
+    {
+        $first = Product::factory()->create(['name' => 'Sản phẩm đầu']);
+        $second = Product::factory()->create(['name' => 'Sản phẩm vừa xem']);
+
+        $this->get(route('products.show', $first))->assertOk();
+        $this->get(route('products.show', $second))
+            ->assertOk()
+            ->assertSeeText('Sản phẩm bạn đã xem')
+            ->assertSeeText('Sản phẩm đầu');
+
+        $this->assertSame([$second->id, $first->id], session('recently_viewed'));
     }
 }

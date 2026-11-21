@@ -38,6 +38,17 @@ class AdminManagementTest extends TestCase
             ->assertSeeText($customer->email);
     }
 
+    public function test_admin_account_page_is_separate_from_admin_dashboard(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+
+        $this->get(route('dashboard'))
+            ->assertOk()
+            ->assertViewIs('dashboard')
+            ->assertSeeText('Thông tin cá nhân')
+            ->assertDontSeeText('Tổng quan cửa hàng');
+    }
+
     public function test_admin_can_create_update_and_delete_empty_category(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);

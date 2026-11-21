@@ -7,22 +7,12 @@
 
         <nav class="site-nav" aria-label="Điều hướng chính">
             <a class="{{ request()->routeIs('home') ? 'is-active' : '' }}" href="{{ route('home') }}">Trang chủ</a>
-            <a class="{{ request()->routeIs('products*') ? 'is-active' : '' }}" href="{{ route('products') }}">Sản phẩm</a>
             <a class="site-nav__cart {{ request()->routeIs('cart.*') ? 'is-active' : '' }}" href="{{ route('cart.index') }}">
                 Giỏ hàng
                 <span>{{ collect(session('cart', []))->sum('quantity') }}</span>
             </a>
             @auth
                 <a class="{{ request()->routeIs('orders.*') ? 'is-active' : '' }}" href="{{ route('orders.index') }}">Đơn hàng</a>
-                <a class="{{ request()->routeIs('wishlist.*') ? 'is-active' : '' }}" href="{{ route('wishlist.index') }}">
-                    Yêu thích
-                    @php
-                        $wishlistCount = auth()->user()->favoriteProducts()->count();
-                    @endphp
-                    @if ($wishlistCount > 0)
-                        <span>{{ $wishlistCount }}</span>
-                    @endif
-                </a>
                 @if (auth()->user()->role === 'admin')
                     <a class="{{ request()->routeIs('admin.*') ? 'is-active' : '' }}" href="{{ route('admin.dashboard') }}">Quản lý</a>
                 @endif

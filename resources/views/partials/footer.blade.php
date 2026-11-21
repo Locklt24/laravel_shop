@@ -12,7 +12,7 @@
         <div class="site-footer__bottom">
             <span>&copy; {{ date('Y') }} {{ config('shop.name') }}</span>
             <a href="{{ route('store.information') }}">Chính sách & liên hệ</a>
-            <a href="{{ route('products') }}">Khám phá sản phẩm <span aria-hidden="true">→</span></a>
+            <a href="{{ route('home') }}#san-pham">Khám phá sản phẩm <span aria-hidden="true">→</span></a>
         </div>
     </div>
 </footer>

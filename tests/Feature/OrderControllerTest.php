@@ -40,7 +40,7 @@ class OrderControllerTest extends TestCase
         $response = $this->get(route('orders.index'));
 
         $response->assertSeeText('Bạn chưa có đơn hàng nào')
-            ->assertSee(route('products'), false);
+            ->assertSee(route('home').'#san-pham', false);
     }
 
     public function test_order_details_show_the_current_status_items_and_delivery_information(): void

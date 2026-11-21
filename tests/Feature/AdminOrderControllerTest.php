@@ -43,7 +43,8 @@ class AdminOrderControllerTest extends TestCase
             ->assertSeeText('Chờ xác nhận')
             ->assertSeeText('Đang giao')
             ->assertSeeText('Hoàn thành')
-            ->assertSee(route('admin.orders.edit', $pendingOrder), false);
+            ->assertSee(route('admin.orders.edit', $pendingOrder), false)
+            ->assertSee(route('admin.products.index'), false);
     }
 
     public function test_admin_order_dashboard_shows_an_empty_state_when_there_are_no_orders(): void
@@ -148,6 +149,7 @@ class AdminOrderControllerTest extends TestCase
 
         $response->assertSee('value="completed"', false)
             ->assertSee('value="cancelled"', false)
+            ->assertSee(route('admin.products.index'), false)
             ->assertDontSeeText('Chờ xác nhận');
     }
 

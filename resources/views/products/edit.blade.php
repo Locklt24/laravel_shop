@@ -140,6 +140,6 @@
         <br>
 
         <button type="submit">Cập nhật</button>
-        <a href="{{ route('products') }}">Quay lại</a>
+        <a href="{{ route('home') }}#san-pham">Quay lại</a>
     </form>
 @endsection

@@ -52,21 +52,6 @@
                 <p>{{ $product->description }}</p>
                 <h3>{{ number_format($product->price, 0, ',', '.') }}đ</h3>
 
-                @auth
-                    @php
-                        $isFavorite = auth()->user()->favoriteProducts()->whereKey($product->id)->exists();
-                    @endphp
-                    <form action="{{ route('wishlist.toggle', $product) }}" method="POST" class="product-favorite-form">
-                        @csrf
-                        <button type="submit" class="{{ $isFavorite ? 'is-active' : '' }}">
-                            <span aria-hidden="true">{{ $isFavorite ? '♥' : '♡' }}</span>
-                            {{ $isFavorite ? 'Đã yêu thích' : 'Thêm vào yêu thích' }}
-                        </button>
-                    </form>
-                @else
-                    <a class="product-favorite-login" href="{{ route('login') }}">Đăng nhập để lưu sản phẩm yêu thích</a>
-                @endauth
-
                 @if (session('error'))
                     <div class="alert alert-danger">{{ session('error') }}</div>
                 @endif

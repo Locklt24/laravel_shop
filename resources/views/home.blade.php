@@ -8,7 +8,7 @@
             <span class="eyebrow">Bộ sưu tập mới</span>
             <h1>Mặc đẹp.<br>Thoải mái là mình.</h1>
             <p>Những món đồ thiết yếu cho phong cách mỗi ngày — dễ chọn, dễ phối, dễ yêu.</p>
-            <a class="button button--light" href="{{ route('products') }}">
+            <a class="button button--light" href="#san-pham">
                 Khám phá sản phẩm
                 <span aria-hidden="true">→</span>
             </a>
@@ -60,11 +60,11 @@
                     <span class="eyebrow">Tìm theo phong cách</span>
                     <h2>Danh mục nổi bật</h2>
                 </div>
-                <a class="text-link" href="{{ route('products') }}">Tất cả sản phẩm <span aria-hidden="true">→</span></a>
+                <a class="text-link" href="#san-pham">Tất cả sản phẩm <span aria-hidden="true">→</span></a>
             </div>
             <div class="category-grid">
-                @foreach ($categories as $category)
-                    <a class="category-card" href="{{ route('products', ['category_id' => $category->id]) }}">
+                @foreach ($categories->take(4) as $category)
+                    <a class="category-card" href="{{ route('home', ['category_id' => $category->id]) }}#san-pham">
                         <span class="category-card__number">{{ str_pad($loop->iteration, 2, '0', STR_PAD_LEFT) }}</span>
                         <span class="category-card__name">{{ $category->name }}</span>
                         <span class="category-card__count">{{ $category->products_count }} sản phẩm</span>
@@ -75,50 +75,14 @@
         </section>
     @endif
 
-    <section class="section-shell section-shell--products">
-        <div class="section-heading">
-            <div>
-                <span class="eyebrow">Mới nhất tại cửa hàng</span>
-                <h2>Gợi ý dành cho bạn</h2>
-            </div>
-            <a class="text-link" href="{{ route('products') }}">Xem tất cả <span aria-hidden="true">→</span></a>
-        </div>
-
-        @if ($featuredProducts->isNotEmpty())
-            <div class="product-grid">
-                @foreach ($featuredProducts as $product)
-                    <a class="product-card" href="{{ route('products.show', $product) }}">
-                        <div class="product-card__image">
-                            @if ($product->image_url)
-                                <img
-                                    src="{{ $product->image_url }}"
-                                    alt="{{ $product->name }}"
-                                    loading="lazy"
-                                >
-                            @else
-                                <div class="product-card__placeholder" aria-hidden="true">
-                                    <span>SL</span>
-                                </div>
-                            @endif
-                            <span class="product-card__quick-view">Xem chi tiết <span aria-hidden="true">↗</span></span>
-                        </div>
-                        <div class="product-card__details">
-                            <span class="product-card__category">{{ $product->category?->name ?? 'Sản phẩm' }}</span>
-                            <h3>{{ $product->name }}</h3>
-                            <div class="product-card__bottom">
-                                <strong>{{ number_format($product->price, 0, ',', '.') }}đ</strong>
-                                <span>{{ $product->variants_sum_stock ?? 0 }} còn hàng</span>
-                            </div>
-                        </div>
-                    </a>
-                @endforeach
-            </div>
-        @else
-            <div class="empty-state">
-                <span aria-hidden="true">✳</span>
-                <h3>Sản phẩm đang được cập nhật</h3>
-                <p>Quay lại sau để khám phá những lựa chọn mới nhé.</p>
-            </div>
-        @endif
-    </section>
+    @include('partials.product-catalog', compact(
+        'products',
+        'keyword',
+        'categories',
+        'categoryId',
+        'minPrice',
+        'maxPrice',
+        'availability',
+        'sort',
+    ))
 @endsection

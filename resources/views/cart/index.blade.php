@@ -10,7 +10,7 @@
                 <h1>Giỏ hàng của bạn</h1>
                 <p>Kiểm tra lại những món đồ bạn đã chọn trước khi thanh toán.</p>
             </div>
-            <a class="cart-continue" href="{{ route('products') }}">
+            <a class="cart-continue" href="{{ route('home') }}#san-pham">
                 <span aria-hidden="true">←</span> Tiếp tục mua sắm
             </a>
         </div>
@@ -39,7 +39,7 @@
                 <span class="eyebrow">Một khởi đầu thật đẹp</span>
                 <h2>Giỏ hàng đang chờ bạn</h2>
                 <p>Khám phá bộ sưu tập và chọn những món đồ hợp với phong cách của bạn.</p>
-                <a class="button button--dark" href="{{ route('products') }}">
+                <a class="button button--dark" href="{{ route('home') }}#san-pham">
                     Khám phá sản phẩm <span aria-hidden="true">→</span>
                 </a>
             </div>
@@ -148,7 +148,7 @@
                         Phí giao hàng {{ number_format(config('shop.shipping.fee'), 0, ',', '.') }}đ; miễn phí từ đơn
                         {{ number_format(config('shop.shipping.free_threshold'), 0, ',', '.') }}đ.
                     </p>
-                    <a class="cart-summary__continue" href="{{ route('products') }}">
+                    <a class="cart-summary__continue" href="{{ route('home') }}#san-pham">
                         Tiếp tục khám phá <span aria-hidden="true">↗</span>
                     </a>
                 </aside>

@@ -15,6 +15,8 @@
             </a>
         </div>
 
+        @include('partials.admin-nav')
+
         @if ($errors->has('status'))
             <div class="notice notice--error" role="alert">{{ $errors->first('status') }}</div>
         @endif
