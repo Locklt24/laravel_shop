@@ -19,6 +19,14 @@ class AdminProductController extends Controller
         $products = Product::query()
             ->with('category')
             ->withSum('variants', 'stock')
+            ->withExists([
+                'orderItems as has_revenue' => function ($query): void {
+                    $query->whereHas('order', function ($orderQuery): void {
+                        $orderQuery->where('status', 'completed')
+                            ->orWhere('payment_status', 'paid');
+                    });
+                },
+            ])
             ->when($keyword, fn ($query) => $query->where('name', 'like', '%'.$keyword.'%'))
             ->when($categoryId, fn ($query) => $query->where('category_id', $categoryId))
             ->when(

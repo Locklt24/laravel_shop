@@ -25,4 +25,15 @@ return [
         'account_name' => 'DO TIEN LOC',
         'account_number' => '8625488888',
     ],
+    'storefront_images' => [
+        'hero' => 'images/storefront/hero.png',
+        'categories' => [
+            'ao' => 'images/storefront/ao-thun.png',
+            'quan' => 'images/storefront/quan.png',
+            'vay' => 'images/storefront/hoodie-sweater.png',
+            'phu-kien' => 'images/storefront/phu-kien.png',
+        ],
+        'campaign' => 'images/storefront/hero.png',
+        'auth' => null,
+    ],
 ];

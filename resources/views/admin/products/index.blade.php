@@ -100,11 +100,15 @@
                                         <div class="admin-table-actions">
                                             <a href="{{ route('products.edit', $product) }}">Sửa</a>
                                             <a href="{{ route('products.show', $product) }}">Xem</a>
-                                            <form method="POST" action="{{ route('products.destroy', $product) }}" onsubmit="return confirm('Xóa sản phẩm này?')">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit">Xóa</button>
-                                            </form>
+                                            @if ($product->has_revenue)
+                                                <button type="button" class="admin-action-disabled" aria-disabled="true" onclick="alert('Không thể xóa: Sản phẩm &quot;{{ addslashes($product->name) }}&quot; đã phát sinh doanh thu.')" title="Sản phẩm đã có doanh thu, không thể xóa">Xóa</button>
+                                            @else
+                                                <form method="POST" action="{{ route('products.destroy', $product) }}" onsubmit="return confirm('Bạn có chắc chắn muốn xóa sản phẩm &quot;{{ addslashes($product->name) }}&quot; không?\nSản phẩm sẽ được chuyển sang xóa mềm và ngừng hiển thị trên cửa hàng.')">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit">Xóa</button>
+                                                </form>
+                                            @endif
                                         </div>
                                     </td>
                                 </tr>

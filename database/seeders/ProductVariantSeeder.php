@@ -137,5 +137,28 @@ class ProductVariantSeeder extends Seeder
                 );
             }
         }
+
+        foreach (Product::with('category')->whereHas('category')->get() as $product) {
+            if (ProductVariant::where('product_id', $product->id)->exists()) {
+                continue;
+            }
+
+            [$sizes, $color] = match ($product->category->slug) {
+                'ao' => [['S', 'M', 'L'], 'Trắng'],
+                'quan' => [['29', '30', '31'], 'Xanh'],
+                'vay' => [['S', 'M', 'L'], 'Trắng'],
+                'giay' => [['38', '39', '40'], 'Đen'],
+                default => [['Tiêu chuẩn'], 'Đen'],
+            };
+
+            foreach ($sizes as $size) {
+                ProductVariant::create([
+                    'product_id' => $product->id,
+                    'color' => $color,
+                    'size' => $size,
+                    'stock' => 8,
+                ]);
+            }
+        }
     }
 }

@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\OrderConfirmed;
 use App\Models\Order;
 use App\Models\ProductVariant;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -138,6 +140,8 @@ class CheckoutController extends Controller
         });
 
         session()->forget('cart');
+
+        Mail::to($request->user()->email)->queue(new OrderConfirmed($order->load('items')));
 
         return redirect()
             ->route('orders.show', $order)

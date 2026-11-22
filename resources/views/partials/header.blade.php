@@ -1,12 +1,25 @@
+<div class="store-announcement">
+    <span>FREESHIP ĐƠN TỪ {{ number_format(config('shop.shipping.free_threshold'), 0, ',', '.') }}đ</span>
+    <span aria-hidden="true">·</span>
+    <span>Đổi trả trong {{ config('shop.returns.period_days') }} ngày</span>
+</div>
 <header class="site-header">
     <div class="site-header__inner">
         <a class="site-brand" href="{{ route('home') }}" aria-label="{{ config('shop.name') }} - Trang chủ">
-            <span class="site-brand__mark" aria-hidden="true">{{ strtoupper(substr(config('shop.name'), 0, 1)) }}</span>
             <span class="site-brand__text">{{ config('shop.name') }}</span>
         </a>
 
         <nav class="site-nav" aria-label="Điều hướng chính">
-            <a class="{{ request()->routeIs('home') ? 'is-active' : '' }}" href="{{ route('home') }}">Trang chủ</a>
+            <a class="{{ request()->routeIs('products') ? 'is-active' : '' }}" href="{{ route('products') }}">Hàng mới</a>
+            <a href="{{ route('products', ['keyword' => 'áo']) }}">Áo</a>
+            <a href="{{ route('products', ['keyword' => 'quần']) }}">Quần</a>
+            <a href="{{ route('products', ['keyword' => 'phụ kiện']) }}">Phụ kiện</a>
+            <a href="{{ route('products', ['sort' => 'price_asc']) }}">Sale</a>
+            <form class="site-nav__search" action="{{ route('products') }}" method="GET">
+                <label class="visually-hidden" for="site-search">Tìm sản phẩm</label>
+                <input id="site-search" type="search" name="keyword" value="{{ request('keyword') }}" placeholder="Tìm phong cách của bạn...">
+                <button type="submit" aria-label="Tìm kiếm">⌕</button>
+            </form>
             <a class="site-nav__cart {{ request()->routeIs('cart.*') ? 'is-active' : '' }}" href="{{ route('cart.index') }}">
                 Giỏ hàng
                 <span>{{ collect(session('cart', []))->sum('quantity') }}</span>

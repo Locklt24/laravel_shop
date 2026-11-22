@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Category;
 use App\Models\Product;
 use Illuminate\Database\Seeder;
 
@@ -163,5 +164,48 @@ class ProductSeeder extends Seeder
                 ]
             );
         }
+
+        $catalogPath = database_path('seeders/product-catalog.csv');
+        $handle = fopen($catalogPath, 'r');
+
+        if ($handle === false) {
+            return;
+        }
+
+        fgetcsv($handle);
+
+        while (($row = fgetcsv($handle)) !== false) {
+            if (count($row) < 3) {
+                continue;
+            }
+
+            [$name, $categoryName, $image] = $row;
+            $category = Category::where('name', $categoryName)->first();
+            $existingProduct = Product::where('name', $name)->first();
+
+            Product::updateOrCreate(
+                ['name' => $name],
+                [
+                    'description' => 'Sản phẩm thời trang '.$name.'.',
+                    'price' => $this->catalogPrice($categoryName),
+                    'stock' => 20,
+                    'image' => $existingProduct?->image ?? $image,
+                    'category_id' => $category?->id,
+                ]
+            );
+        }
+
+        fclose($handle);
+    }
+
+    private function catalogPrice(string $categoryName): int
+    {
+        return match ($categoryName) {
+            'Áo' => 299000,
+            'Quần' => 349000,
+            'Váy' => 399000,
+            'Giày' => 599000,
+            default => 199000,
+        };
     }
 }

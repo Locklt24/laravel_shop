@@ -3,43 +3,55 @@
 @section('title', $product->name)
 
 @section('content')
-    <div class="container py-4">
-        <div class="row g-4">
-            <div class="col-md-5">
-                @if ($galleryImages->isNotEmpty())
-                    <div class="product-gallery" data-product-gallery>
-                        <div class="product-gallery__main">
+    <section class="product-detail-page" aria-labelledby="product-title">
+        <nav class="breadcrumbs" aria-label="Đường dẫn">
+            <a href="{{ route('home') }}">Trang chủ</a>
+            <span aria-hidden="true">/</span>
+            <a href="{{ route('products') }}">Tất cả sản phẩm</a>
+            <span aria-hidden="true">/</span>
+            <span>{{ $product->name }}</span>
+        </nav>
+
+        <div class="product-detail-layout">
+            <div class="product-detail-gallery">
+                <div class="product-gallery" data-product-gallery>
+                    <div class="product-gallery__main">
+                        @if ($galleryImages->isNotEmpty())
                             <img
                                 src="{{ $galleryImages->first()['url'] }}"
                                 alt="{{ $galleryImages->first()['alt'] }}"
-                                class="img-fluid rounded"
                                 data-gallery-main
                             >
-                        </div>
-
-                        @if ($galleryImages->count() > 1)
-                            <div class="product-gallery__thumbnails" aria-label="Ảnh khác của {{ $product->name }}">
-                                @foreach ($galleryImages as $galleryImage)
-                                    <button
-                                        type="button"
-                                        class="product-gallery__thumbnail"
-                                        data-gallery-thumbnail
-                                        data-image-url="{{ $galleryImage['url'] }}"
-                                        data-image-alt="{{ $galleryImage['alt'] }}"
-                                        aria-label="Xem {{ $galleryImage['alt'] }}"
-                                        aria-pressed="{{ $loop->first ? 'true' : 'false' }}"
-                                    >
-                                        <img src="{{ $galleryImage['url'] }}" alt="" loading="lazy">
-                                    </button>
-                                @endforeach
+                        @else
+                            <div class="image-placeholder product-gallery__placeholder" aria-hidden="true">
+                                <span>[ Ảnh mặt trước ]</span>
                             </div>
                         @endif
                     </div>
-                @endif
+
+                    @if ($galleryImages->count() > 1)
+                        <div class="product-gallery__thumbnails" aria-label="Ảnh khác của {{ $product->name }}">
+                            @foreach ($galleryImages as $galleryImage)
+                                <button
+                                    type="button"
+                                    class="product-gallery__thumbnail"
+                                    data-gallery-thumbnail
+                                    data-image-url="{{ $galleryImage['url'] }}"
+                                    data-image-alt="{{ $galleryImage['alt'] }}"
+                                    aria-label="Xem {{ $galleryImage['alt'] }}"
+                                    aria-pressed="{{ $loop->first ? 'true' : 'false' }}"
+                                >
+                                    <img src="{{ $galleryImage['url'] }}" alt="" loading="lazy">
+                                </button>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
             </div>
 
-            <div class="col-md-7">
-                <h1>{{ $product->name }}</h1>
+            <div class="product-detail-info">
+                <span class="product-detail-info__eyebrow">{{ $product->category?->name ?? 'Best seller / Unisex' }}</span>
+                <h1 id="product-title">{{ $product->name }}</h1>
                 <a class="product-review-summary" href="#product-reviews">
                     <span class="product-review-summary__stars" aria-label="Đánh giá trung bình {{ number_format((float) ($product->reviews_avg_rating ?? 0), 1) }} trên 5">
                         @for ($star = 1; $star <= 5; $star++)
@@ -49,87 +61,95 @@
                     <strong>{{ number_format((float) ($product->reviews_avg_rating ?? 0), 1) }}</strong>
                     <span>{{ $product->reviews_count }} đánh giá</span>
                 </a>
-                <p>{{ $product->description }}</p>
-                <h3>{{ number_format($product->price, 0, ',', '.') }}đ</h3>
+                <p class="product-detail-info__description">{{ $product->description }}</p>
+                <strong class="product-detail-info__price">{{ number_format($product->price, 0, ',', '.') }}đ</strong>
 
                 @if (session('error'))
-                    <div class="alert alert-danger">{{ session('error') }}</div>
+                    <div class="notice notice--error" role="alert">{{ session('error') }}</div>
                 @endif
 
                 @if (session('success'))
-                    <div class="alert alert-success">{{ session('success') }}</div>
+                    <div class="notice notice--success" role="status">{{ session('success') }}</div>
                 @endif
 
                 @error('variant_id')
-                    <div class="alert alert-danger">{{ $message }}</div>
+                    <div class="notice notice--error" role="alert">{{ $message }}</div>
                 @enderror
 
                 @error('quantity')
-                    <div class="alert alert-danger">{{ $message }}</div>
+                    <div class="notice notice--error" role="alert">{{ $message }}</div>
                 @enderror
 
                 @if ($variants->isEmpty())
                     <p class="text-muted">Sản phẩm chưa có màu và size.</p>
                 @else
-                    <form action="{{ route('cart.add') }}" method="POST" id="add-to-cart">
+                    <form class="product-purchase-form" action="{{ route('cart.add') }}" method="POST" id="add-to-cart">
                         @csrf
 
                         <input type="hidden" name="variant_id" id="variant-id">
 
-                        <p class="mb-2 fw-semibold">Màu sắc</p>
-                        <div class="d-flex flex-wrap gap-2 mb-3" id="colors">
-                            @foreach ($variants->pluck('color')->unique() as $color)
-                                <button
-                                    type="button"
-                                    class="btn btn-outline-dark color-option"
-                                    data-color="{{ $color }}"
-                                    aria-pressed="false"
-                                >
-                                    {{ $color }}
-                                </button>
-                            @endforeach
-                        </div>
+                        <fieldset class="variant-choice">
+                            <legend>Màu sắc</legend>
+                            <div class="variant-choice__options" id="colors">
+                                @foreach ($variants->pluck('color')->unique() as $color)
+                                    <button
+                                        type="button"
+                                        class="variant-chip color-option"
+                                        data-color="{{ $color }}"
+                                        aria-pressed="false"
+                                    >
+                                        {{ $color }}
+                                    </button>
+                                @endforeach
+                            </div>
+                        </fieldset>
 
-                        <p class="mb-2 fw-semibold">Kích cỡ</p>
-                        <div class="d-flex flex-wrap gap-2 mb-3" id="sizes">
-                            @foreach ($variants->pluck('size')->unique() as $size)
-                                <button
-                                    type="button"
-                                    class="btn btn-outline-dark size-option"
-                                    data-size="{{ $size }}"
-                                    aria-pressed="false"
+                        <fieldset class="variant-choice">
+                            <legend>Kích cỡ <a href="{{ route('store.information') }}">Hướng dẫn chọn size ↗</a></legend>
+                            <div class="variant-choice__options" id="sizes">
+                                @foreach ($variants->pluck('size')->unique() as $size)
+                                    <button
+                                        type="button"
+                                        class="variant-chip size-option"
+                                        data-size="{{ $size }}"
+                                        aria-pressed="false"
+                                        disabled
+                                    >
+                                        {{ $size }}
+                                    </button>
+                                @endforeach
+                            </div>
+                        </fieldset>
+
+                        <p id="stock-message" class="stock-message">Chọn màu và size để xem tồn kho.</p>
+
+                        <div class="product-purchase-actions">
+                            <label class="quantity-control" for="quantity">
+                                <span class="visually-hidden">Số lượng</span>
+                                <input
+                                    type="number"
+                                    id="quantity"
+                                    name="quantity"
+                                    value="1"
+                                    min="1"
                                     disabled
                                 >
-                                    {{ $size }}
-                                </button>
-                            @endforeach
+                            </label>
+                            <button type="submit" id="submit-cart" class="button button--dark" disabled>
+                                Thêm vào giỏ hàng <span aria-hidden="true">→</span>
+                            </button>
                         </div>
-
-                        <p id="stock-message" class="text-muted">
-                            Chọn màu và size để xem tồn kho.
-                        </p>
-
-                        <div class="mb-3" style="max-width: 140px;">
-                            <label for="quantity" class="form-label">Số lượng</label>
-                            <input
-                                type="number"
-                                id="quantity"
-                                name="quantity"
-                                class="form-control"
-                                value="1"
-                                min="1"
-                                disabled
-                            >
-                        </div>
-
-                        <button type="submit" id="submit-cart" class="btn btn-primary" disabled>
-                            Thêm vào giỏ hàng
-                        </button>
                     </form>
                 @endif
+
+                <ul class="product-service-list" aria-label="Chính sách mua hàng">
+                    <li>01 / Freeship đơn từ {{ number_format(config('shop.shipping.free_threshold'), 0, ',', '.') }}đ</li>
+                    <li>02 / Đổi trả trong {{ config('shop.returns.period_days') }} ngày</li>
+                    <li>03 / Thanh toán COD hoặc chuyển khoản</li>
+                </ul>
             </div>
         </div>
-    </div>
+    </section>
 
     @if ($recentlyViewed->isNotEmpty())
         <section class="recently-viewed" aria-labelledby="recently-viewed-title">

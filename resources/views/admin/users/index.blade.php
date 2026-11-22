@@ -45,7 +45,7 @@
                                                 </select>
                                             </form>
                                             @unless ($user->is(auth()->user()))
-                                                <form method="POST" action="{{ route('admin.users.destroy', $user) }}" onsubmit="return confirm('Xóa người dùng này?')">
+                                                <form method="POST" action="{{ route('admin.users.destroy', $user) }}" onsubmit="return confirm('Bạn có chắc chắn muốn xóa tài khoản &quot;{{ addslashes($user->name) }}&quot; không?')">
                                                     @csrf @method('DELETE')
                                                     <button type="submit">Xóa</button>
                                                 </form>

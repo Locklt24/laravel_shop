@@ -16,6 +16,17 @@ class HomeController extends Controller
             ->orderBy('name')
             ->get();
 
+        $categoryPriority = [
+            'ao' => 1,
+            'quan' => 2,
+            'vay' => 3,
+            'phu-kien' => 4,
+        ];
+
+        $categories = $categories
+            ->sortBy(fn (Category $category): int => $categoryPriority[$category->slug] ?? 99)
+            ->values();
+
         $keyword = $request->query('keyword');
         $categoryId = $request->query('category_id');
         $minPrice = $request->integer('min_price');

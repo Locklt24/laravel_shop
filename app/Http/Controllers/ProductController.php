@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductReview;
+use App\Models\ProductVariant;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,14 +19,74 @@ use Illuminate\View\View;
 
 class ProductController extends Controller
 {
-    public function index(Request $request): RedirectResponse
+    public function index(Request $request): View
     {
-        return redirect()->to(route('home', $request->query()).'#san-pham');
+        $keyword = $request->string('keyword')->trim()->toString();
+        $categoryId = $request->integer('category_id');
+        $color = $request->string('color')->trim()->toString();
+        $size = $request->string('size')->trim()->toString();
+        $availability = $request->string('availability')->toString();
+        $minPrice = $request->integer('min_price');
+        $maxPrice = $request->integer('max_price');
+        $sort = $request->string('sort')->toString();
+
+        $products = Product::query()
+            ->with('category')
+            ->withSum('variants', 'stock')
+            ->when($keyword, function ($query) use ($keyword): void {
+                $query->where(function ($query) use ($keyword): void {
+                    $query->where('name', 'like', '%'.$keyword.'%')
+                        ->orWhereHas(
+                            'category',
+                            fn ($categoryQuery) => $categoryQuery->where('name', 'like', '%'.$keyword.'%')
+                        );
+                });
+            })
+            ->when($categoryId, fn ($query) => $query->where('category_id', $categoryId))
+            ->when($color, fn ($query) => $query->whereHas(
+                'variants',
+                fn ($variantQuery) => $variantQuery->where('color', $color)
+            ))
+            ->when($size, fn ($query) => $query->whereHas(
+                'variants',
+                fn ($variantQuery) => $variantQuery->where('size', $size)
+            ))
+            ->when(
+                $availability === 'in',
+                fn ($query) => $query->whereHas('variants', fn ($variantQuery) => $variantQuery->where('stock', '>', 0))
+            )
+            ->when(
+                $availability === 'out',
+                fn ($query) => $query->whereDoesntHave('variants', fn ($variantQuery) => $variantQuery->where('stock', '>', 0))
+            )
+            ->when($minPrice > 0, fn ($query) => $query->where('price', '>=', $minPrice))
+            ->when($maxPrice > 0, fn ($query) => $query->where('price', '<=', $maxPrice))
+            ->when($sort === 'price_asc', fn ($query) => $query->orderBy('price'))
+            ->when($sort === 'price_desc', fn ($query) => $query->orderByDesc('price'))
+            ->when($sort === 'name', fn ($query) => $query->orderBy('name'))
+            ->when(! in_array($sort, ['price_asc', 'price_desc', 'name'], true), fn ($query) => $query->latest())
+            ->paginate(12)
+            ->withQueryString();
+
+        return view('products.index', [
+            'products' => $products,
+            'categories' => Category::query()->withCount('products')->orderBy('name')->get(),
+            'colors' => ProductVariant::query()->select('color')->distinct()->orderBy('color')->pluck('color'),
+            'sizes' => ProductVariant::query()->select('size')->distinct()->orderBy('size')->pluck('size'),
+            'keyword' => $keyword,
+            'categoryId' => $categoryId,
+            'color' => $color,
+            'size' => $size,
+            'availability' => $availability,
+            'minPrice' => $minPrice,
+            'maxPrice' => $maxPrice,
+            'sort' => $sort,
+        ]);
     }
 
     public function show(Request $request, Product $product): View
     {
-        $product->load(['variants', 'galleryImages'])
+        $product->load(['category', 'variants', 'galleryImages'])
             ->loadAvg('reviews', 'rating')
             ->loadCount('reviews');
 
@@ -151,7 +212,7 @@ class ProductController extends Controller
         });
 
         return redirect()
-            ->to(route('home').'#san-pham')
+            ->route('products')
             ->with('success', 'Thêm sản phẩm thành công!');
     }
 
@@ -300,7 +361,7 @@ class ProductController extends Controller
         }
 
         $response = redirect()
-            ->to(route('home').'#san-pham')
+            ->route('products')
             ->with('success', 'Cập nhật sản phẩm thành công!');
 
         if (! $imageCleanupSucceeded) {
@@ -468,30 +529,15 @@ class ProductController extends Controller
 
     public function destroy(Product $product): RedirectResponse
     {
-        $imagePaths = collect([$product->image])
-            ->merge($product->galleryImages()->pluck('path'))
-            ->filter()
-            ->unique()
-            ->values();
+        if ($product->hasRevenue()) {
+            return back()->with('error', 'Không thể xóa sản phẩm đã có doanh thu.');
+        }
+
         $product->delete();
 
-        $imageCleanupSucceeded = true;
-
-        foreach ($imagePaths as $imagePath) {
-            if (! $this->deleteProductImage($imagePath)) {
-                $imageCleanupSucceeded = false;
-            }
-        }
-
-        $response = redirect()
-            ->to(route('home').'#san-pham')
+        return redirect()
+            ->route('products')
             ->with('success', 'Xóa sản phẩm thành công!');
-
-        if (! $imageCleanupSucceeded) {
-            $response->with('error', 'Sản phẩm đã xóa nhưng ảnh chưa thể xóa khỏi kho lưu trữ.');
-        }
-
-        return $response;
     }
 
     private function deleteProductImage(string $imagePath): bool
