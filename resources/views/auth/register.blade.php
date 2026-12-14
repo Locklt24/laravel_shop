@@ -94,6 +94,9 @@
             </div>
 
             <aside class="auth-aside" aria-label="Lợi ích thành viên">
+                @if (filled(config('shop.storefront_images.auth')))
+                    <img class="auth-aside__image" src="{{ asset(config('shop.storefront_images.auth')) }}" alt="" aria-hidden="true">
+                @endif
                 <div class="auth-aside__brand">
                     <span class="auth-aside__mark" aria-hidden="true">S</span>
                     <span>shop<span>laravel</span></span>

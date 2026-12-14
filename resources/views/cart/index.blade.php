@@ -8,12 +8,18 @@
             <div>
                 <span class="eyebrow">Đã chọn là thích</span>
                 <h1>Giỏ hàng của bạn</h1>
-                <p>Kiểm tra lại những món đồ bạn đã chọn trước khi thanh toán.</p>
+                <p>{{ count($cart) }} sản phẩm đã chọn</p>
             </div>
             <a class="cart-continue" href="{{ route('home') }}#san-pham">
                 <span aria-hidden="true">←</span> Tiếp tục mua sắm
             </a>
         </div>
+
+        <ol class="cart-progress" aria-label="Các bước đặt hàng">
+            <li class="is-current" aria-current="step">Giỏ hàng</li>
+            <li>Thanh toán</li>
+            <li>Hoàn tất</li>
+        </ol>
 
         @if (session('success'))
             <div class="notice notice--success" role="status">{{ session('success') }}</div>
@@ -46,6 +52,14 @@
         @else
             <div class="cart-layout">
                 <div class="cart-items">
+                    <div class="cart-shipping-banner">
+                        <span aria-hidden="true">✓</span>
+                        @if ($total >= config('shop.shipping.free_threshold'))
+                            Đơn hàng của bạn được miễn phí vận chuyển.
+                        @else
+                            Đơn từ {{ number_format(config('shop.shipping.free_threshold'), 0, ',', '.') }}đ được miễn phí vận chuyển.
+                        @endif
+                    </div>
                     <div class="cart-items__heading">
                         <h2>Sản phẩm đã chọn</h2>
                         <span>{{ count($cart) }} sản phẩm</span>
@@ -124,12 +138,8 @@
                 <aside class="cart-summary" aria-labelledby="cart-summary-title">
                     <span class="eyebrow">Gần xong rồi</span>
                     <h2 id="cart-summary-title">Tóm tắt đơn hàng</h2>
-                    <div class="cart-summary__row">
-                        <span>Tạm tính</span>
-                        <strong>{{ number_format($total, 0, ',', '.') }}đ</strong>
-                    </div>
                     <div class="cart-summary__row cart-summary__row--total">
-                        <span>Tạm tính sản phẩm</span>
+                        <span>Tổng tiền sản phẩm</span>
                         <strong>{{ number_format($total, 0, ',', '.') }}đ</strong>
                     </div>
 

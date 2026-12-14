@@ -37,7 +37,7 @@
                                     <td>
                                         <div class="admin-table-actions">
                                             <a href="{{ route('admin.categories.edit', $category) }}">Sửa</a>
-                                            <form method="POST" action="{{ route('admin.categories.destroy', $category) }}" onsubmit="return confirm('Xóa danh mục này?')">
+                                            <form method="POST" action="{{ route('admin.categories.destroy', $category) }}" onsubmit="return confirm('Bạn có chắc chắn muốn xóa danh mục &quot;{{ addslashes($category->name) }}&quot; không?')">
                                                 @csrf @method('DELETE')
                                                 <button type="submit">Xóa</button>
                                             </form>

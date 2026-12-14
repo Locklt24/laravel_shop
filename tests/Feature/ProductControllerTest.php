@@ -26,7 +26,6 @@ class ProductControllerTest extends TestCase
         $response->assertSee($product->image_url, false)
             ->assertDontSee(asset('storage/'.$product->image), false)
             ->assertSee('alt="Áo thun oversize trắng"', false);
-        $this->assertFileExists(storage_path('app/public/'.$product->image));
     }
 
     public function test_seeding_preserves_a_product_image_uploaded_by_an_admin(): void
@@ -53,11 +52,11 @@ class ProductControllerTest extends TestCase
 
         $response = $this->get(route('home'));
 
-        $response->assertSeeText('Mặc đẹp.')
+        $response->assertSeeText('Mặc chất.')
             ->assertSeeText('Tất cả sản phẩm')
             ->assertSee('id="san-pham"', false)
             ->assertSee(route('products.show', $product), false)
-            ->assertSeeText('Xem sản phẩm và chọn size')
+            ->assertSeeText('Xem nhanh')
             ->assertSeeText('Còn lại: 5')
             ->assertDontSeeText('Còn lại: 99')
             ->assertDontSee('name="variant_id"', false);
@@ -168,12 +167,23 @@ class ProductControllerTest extends TestCase
             ->assertDontSeeText('Áo đắt');
     }
 
-    public function test_legacy_product_listing_url_redirects_to_home_and_preserves_filters(): void
+    public function test_product_listing_filters_by_color_and_size(): void
     {
-        $query = ['keyword' => 'Áo', 'sort' => 'price_asc'];
+        $matchingProduct = Product::factory()->create(['name' => 'Áo xanh size M']);
+        ProductVariant::factory()->for($matchingProduct)->create([
+            'color' => 'Xanh',
+            'size' => 'M',
+        ]);
+        $otherProduct = Product::factory()->create(['name' => 'Áo đỏ size L']);
+        ProductVariant::factory()->for($otherProduct)->create([
+            'color' => 'Đỏ',
+            'size' => 'L',
+        ]);
 
-        $this->get(route('products', $query))
-            ->assertRedirect(route('home', $query).'#san-pham');
+        $this->get(route('products', ['color' => 'Xanh', 'size' => 'M']))
+            ->assertSeeText($matchingProduct->name)
+            ->assertDontSeeText($otherProduct->name)
+            ->assertSeeText('Tất cả sản phẩm');
     }
 
     public function test_showing_a_product_tracks_recently_viewed_products_in_session(): void

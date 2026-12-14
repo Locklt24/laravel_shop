@@ -12,9 +12,22 @@ class HomeController extends Controller
     public function index(Request $request): View
     {
         $categories = Category::query()
-            ->withCount('products')
+            ->withCount([
+                'products as products_count' => fn ($query) => $query->where('is_active', true),
+            ])
             ->orderBy('name')
             ->get();
+
+        $categoryPriority = [
+            'ao' => 1,
+            'quan' => 2,
+            'vay' => 3,
+            'phu-kien' => 4,
+        ];
+
+        $categories = $categories
+            ->sortBy(fn (Category $category): int => $categoryPriority[$category->slug] ?? 99)
+            ->values();
 
         $keyword = $request->query('keyword');
         $categoryId = $request->query('category_id');
@@ -23,6 +36,7 @@ class HomeController extends Controller
         $availability = $request->string('availability')->toString();
         $sort = $request->string('sort')->toString();
         $products = Product::query()
+            ->where('is_active', true)
             ->with('category')
             ->withSum('variants', 'stock')
             ->when($keyword, function ($query, $keyword) {

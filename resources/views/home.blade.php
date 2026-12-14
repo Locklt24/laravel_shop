@@ -5,50 +5,47 @@
 @section('content')
     <section class="hero">
         <div class="hero__content">
-            <span class="eyebrow">Bộ sưu tập mới</span>
-            <h1>Mặc đẹp.<br>Thoải mái là mình.</h1>
-            <p>Những món đồ thiết yếu cho phong cách mỗi ngày — dễ chọn, dễ phối, dễ yêu.</p>
-            <a class="button button--light" href="#san-pham">
-                Khám phá sản phẩm
-                <span aria-hidden="true">→</span>
+            <span class="eyebrow">New drop / 01</span>
+            <h1>Mặc chất.<br>Là chính bạn.</h1>
+            <p>Đơn giản mà không nhàm chán.<br>Khám phá những món đồ dành cho chất riêng của bạn.</p>
+            <a class="button button--light" href="{{ route('products') }}">
+                Khám phá ngay <span aria-hidden="true">↗</span>
             </a>
-            <div class="hero__note">
-                <span class="hero__note-icon" aria-hidden="true">✓</span>
-                Chọn món bạn thích, tụi mình lo phần còn lại
-            </div>
+            <div class="hero__note">Áo thun từ 149K <span aria-hidden="true">·</span> Đồ mới mỗi ngày</div>
         </div>
-        <div class="hero__art" aria-hidden="true">
-            <div class="hero__shape hero__shape--back"></div>
-            <div class="hero__shape hero__shape--front"></div>
+        <div class="hero__art">
+            @if (filled(config('shop.storefront_images.hero')))
+                <img src="{{ asset(config('shop.storefront_images.hero')) }}" alt="Bộ sưu tập mới của {{ config('shop.name') }}">
+            @else
+                <div class="image-placeholder">
+                    <span>[ Ảnh chiến dịch ]</span>
+                </div>
+            @endif
+            
             <div class="hero__caption">
-                <span>{{ strtoupper(config('shop.name')) }}</span>
-                <strong>Đơn giản<br>mà chất.</strong>
+                <strong>Everyday,<br>your way.</strong>
+                <span>01 / 03</span>
             </div>
-            <span class="hero__spark hero__spark--one">✳</span>
-            <span class="hero__spark hero__spark--two">✳</span>
         </div>
     </section>
 
-    <section class="store-benefits" aria-label="Ưu điểm mua sắm">
+    <section class="store-benefits" aria-label="Chính sách mua sắm">
         <div class="store-benefits__item">
-            <span class="store-benefits__icon" aria-hidden="true">♡</span>
             <div>
-                <strong>Dễ chọn, dễ mặc</strong>
-                <span>Thiết kế cho mọi ngày</span>
+                <strong>01 / Freeship từ {{ number_format(config('shop.shipping.free_threshold'), 0, ',', '.') }}đ</strong>
+                <span>Mua sắm thoải mái, không lo phí ship.</span>
             </div>
         </div>
         <div class="store-benefits__item">
-            <span class="store-benefits__icon" aria-hidden="true">↗</span>
             <div>
-                <strong>Giá rõ ràng</strong>
-                <span>Không phí phát sinh</span>
+                <strong>02 / Đổi trả trong {{ config('shop.returns.period_days') }} ngày</strong>
+                <span>Dễ dàng đổi nếu chưa dùng.</span>
             </div>
         </div>
         <div class="store-benefits__item">
-            <span class="store-benefits__icon" aria-hidden="true">⌂</span>
             <div>
-                <strong>Giao tận nhà</strong>
-                <span>Đặt hàng thật tiện lợi</span>
+                <strong>03 / Thanh toán linh hoạt</strong>
+                <span>COD hoặc chuyển khoản, tùy bạn.</span>
             </div>
         </div>
     </section>
@@ -58,15 +55,22 @@
             <div class="section-heading">
                 <div>
                     <span class="eyebrow">Tìm theo phong cách</span>
-                    <h2>Danh mục nổi bật</h2>
+                    <h2>Tìm gu của bạn</h2>
                 </div>
                 <a class="text-link" href="#san-pham">Tất cả sản phẩm <span aria-hidden="true">→</span></a>
             </div>
             <div class="category-grid">
                 @foreach ($categories->take(4) as $category)
+                    @php
+                        $categoryImage = config('shop.storefront_images.categories.'.$category->slug);
+                    @endphp
                     <a class="category-card" href="{{ route('home', ['category_id' => $category->id]) }}#san-pham">
-                        <span class="category-card__number">{{ str_pad($loop->iteration, 2, '0', STR_PAD_LEFT) }}</span>
-                        <span class="category-card__name">{{ $category->name }}</span>
+                        @if (filled($categoryImage))
+                            <img class="category-card__image" src="{{ asset($categoryImage) }}" alt="" loading="lazy">
+                        @else
+                            <span class="category-card__image image-placeholder" aria-hidden="true">[ Ảnh {{ $category->name }} ]</span>
+                        @endif
+                        
                         <span class="category-card__count">{{ $category->products_count }} sản phẩm</span>
                         <span class="category-card__arrow" aria-hidden="true">↗</span>
                     </a>
@@ -85,4 +89,6 @@
         'availability',
         'sort',
     ))
+
+    
 @endsection

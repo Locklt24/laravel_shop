@@ -73,6 +73,7 @@ class AdminOrderControllerTest extends TestCase
             ->post(route('checkout.store'), [
                 'receiver_name' => 'Nguyen An',
                 'phone' => '0901234567',
+                'address' => '123 Le Loi',
                 'province' => 'TP. Hồ Chí Minh',
                 'ward' => 'Phường Sài Gòn',
                 'payment_method' => 'cod',

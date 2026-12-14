@@ -8,12 +8,13 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Storage;
 
 class Product extends Model
 {
     /** @use HasFactory<ProductFactory> */
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     public function category(): BelongsTo
     {
@@ -27,7 +28,19 @@ class Product extends Model
         'stock',
         'image',
         'category_id',
+        'is_active',
     ];
+
+    protected $attributes = [
+        'is_active' => true,
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'is_active' => 'boolean',
+        ];
+    }
 
     public function variants(): HasMany
     {
@@ -44,10 +57,32 @@ class Product extends Model
         return $this->hasMany(ProductReview::class);
     }
 
+    public function orderItems(): HasMany
+    {
+        return $this->hasMany(OrderItem::class);
+    }
+
+    public function hasRevenue(): bool
+    {
+        return $this->orderItems()
+            ->whereHas('order', function ($query): void {
+                $query->where('status', 'completed')
+                    ->orWhere('payment_status', 'paid');
+            })
+            ->exists();
+    }
+
+    public function hasOrderHistory(): bool
+    {
+        return $this->orderItems()->exists();
+    }
+
     protected function imageUrl(): Attribute
     {
         return Attribute::get(fn (): ?string => $this->image
-            ? Storage::disk('r2')->url($this->image)
+            ? (is_file(storage_path('app/public/'.$this->image))
+                ? asset('storage/'.$this->image)
+                : Storage::disk('r2')->url($this->image))
             : null);
     }
 }

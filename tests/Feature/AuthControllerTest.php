@@ -41,6 +41,22 @@ class AuthControllerTest extends TestCase
             ->assertSee('autocomplete="current-password"', false);
     }
 
+    public function test_authenticated_user_can_open_the_account_overview(): void
+    {
+        $user = User::factory()->create([
+            'name' => 'Nguyễn Minh Anh',
+            'email' => 'minhanh@example.com',
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('dashboard'))
+            ->assertSeeText('Thông tin tài khoản')
+            ->assertSeeText('Nguyễn Minh Anh')
+            ->assertSeeText('minhanh@example.com')
+            ->assertSee('href="'.route('orders.index').'"', false)
+            ->assertSee('href="'.route('password.change').'"', false);
+    }
+
     public function test_guest_can_request_a_password_reset_link(): void
     {
         Notification::fake();

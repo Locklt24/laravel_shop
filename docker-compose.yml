@@ -1,5 +1,11 @@
 services:
   app:
+    image: ${APP_IMAGE:-shop-laravel:local}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      db:
+        condition: service_healthy
     build:
       context: .
       dockerfile: Dockerfile
@@ -11,11 +17,11 @@ services:
       APP_ENV: ${APP_ENV:-local}
       APP_DEBUG: ${APP_DEBUG:-true}
       DB_CONNECTION: mysql
-      DB_HOST: host.docker.internal
+      DB_HOST: db
       DB_PORT: ${DB_PORT:-3306}
       DB_DATABASE: ${DB_DATABASE:-shop_laravel}
-      DB_USERNAME: ${DB_USERNAME:-root}
-      DB_PASSWORD: ${DB_PASSWORD:-}
+      DB_USERNAME: ${DB_USERNAME:-shop}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       FILESYSTEM_DISK: r2
       R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
       R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
@@ -27,5 +33,23 @@ services:
       - ./.env:/var/www/html/.env
       - app_data:/var/www/html/storage/app
 
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:-shop_laravel}
+      MYSQL_USER: ${DB_USERNAME:-shop}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Set DB_ROOT_PASSWORD in .env}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$${MYSQL_ROOT_PASSWORD}\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
 volumes:
   app_data:
+  mysql_data:

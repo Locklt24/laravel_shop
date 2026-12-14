@@ -28,6 +28,9 @@ class CartController extends Controller
         ]);
 
         $variant = ProductVariant::with('product')->findOrFail($data['variant_id']);
+        if (! $variant->product->is_active) {
+            return back()->with('error', 'Sản phẩm này hiện không còn được bán.');
+        }
         $cart = session('cart', []);
 
         $currentQuantity = (int) ($cart[$variant->id]['quantity'] ?? 0);

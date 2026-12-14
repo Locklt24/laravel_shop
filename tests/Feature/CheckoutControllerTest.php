@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Mail\OrderConfirmed;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
@@ -10,6 +11,7 @@ use App\Models\User;
 use Database\Factories\OrderFactory;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
@@ -430,6 +432,38 @@ class CheckoutControllerTest extends TestCase
             ->assertSessionHas('error', 'Chỉ có thể hủy đơn hàng đang chờ xác nhận.');
 
         $this->assertDatabaseHas('orders', ['id' => $order->id, 'status' => $status]);
+    }
+
+    public function test_queues_order_confirmed_email_to_the_customer_on_successful_checkout(): void
+    {
+        Mail::fake();
+        $user = User::factory()->create(['email' => 'khachhang@example.com']);
+        $variant = ProductVariant::factory()->create();
+        $this->actingAs($user)
+            ->withSession(['cart' => [$variant->id => $this->cartItem($variant)]]);
+
+        $this->post(route('checkout.store'), $this->recipient())
+            ->assertRedirect();
+
+        $order = Order::sole();
+        Mail::assertQueued(
+            OrderConfirmed::class,
+            fn (OrderConfirmed $mail): bool => $mail->order->id === $order->id
+                && $mail->hasTo('khachhang@example.com')
+        );
+    }
+
+    public function test_does_not_queue_email_when_checkout_fails_due_to_insufficient_stock(): void
+    {
+        Mail::fake();
+        $variant = ProductVariant::factory()->create(['stock' => 1]);
+        $this->actingAs(User::factory()->create())
+            ->withSession(['cart' => [$variant->id => $this->cartItem($variant, 2)]]);
+
+        $this->post(route('checkout.store'), $this->recipient())
+            ->assertSessionHasErrors(['cart']);
+
+        Mail::assertNothingQueued();
     }
 
     /**

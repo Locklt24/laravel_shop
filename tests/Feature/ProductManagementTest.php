@@ -7,6 +7,8 @@ use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\ProductVariant;
 use App\Models\User;
+use Database\Factories\OrderFactory;
+use Database\Factories\OrderItemFactory;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -155,7 +157,93 @@ class ProductManagementTest extends TestCase
         $deleteResponse = $this->actingAs($admin)->delete(route('products.destroy', $product));
 
         $deleteResponse->assertRedirectToRoute('products');
-        $this->assertDatabaseMissing('products', ['id' => $product->id]);
+        $this->assertSoftDeleted($product);
+    }
+
+    public function test_admin_cannot_delete_product_with_revenue(): void
+    {
+        $product = Product::factory()->create();
+        $order = OrderFactory::new()->create([
+            'status' => 'completed',
+            'payment_status' => 'paid',
+        ]);
+        OrderItemFactory::new()->for($order)->create([
+            'product_id' => $product->id,
+        ]);
+
+        $response = $this->actingAs($this->admin())
+            ->delete(route('products.destroy', $product));
+
+        $response->assertRedirect()
+            ->assertSessionHas('error', 'Không thể xóa sản phẩm đã từng xuất hiện trong đơn hàng.');
+        $this->assertModelExists($product);
+        $this->assertNotSoftDeleted($product);
+    }
+
+    public function test_admin_cannot_soft_delete_product_with_order_history_even_when_cancelled(): void
+    {
+        $product = Product::factory()->create();
+        $order = OrderFactory::new()->create([
+            'status' => 'cancelled',
+            'payment_status' => 'pending',
+        ]);
+        OrderItemFactory::new()->for($order)->create([
+            'product_id' => $product->id,
+        ]);
+
+        $response = $this->actingAs($this->admin())
+            ->delete(route('products.destroy', $product));
+
+        $response->assertRedirect()
+            ->assertSessionHas('error', 'Không thể xóa sản phẩm đã từng xuất hiện trong đơn hàng.');
+        $this->assertNotSoftDeleted($product);
+    }
+
+    public function test_admin_can_hide_and_restore_product_visibility(): void
+    {
+        $product = Product::factory()->create(['is_active' => true]);
+
+        $this->actingAs($this->admin())
+            ->patch(route('admin.products.toggle-visibility', $product))
+            ->assertRedirect()
+            ->assertSessionHas('success', 'Đã ẩn sản phẩm khỏi cửa hàng.');
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'is_active' => false,
+        ]);
+        $this->get(route('products'))
+            ->assertDontSeeText($product->name);
+        auth()->logout();
+        $this->get(route('products.show', $product))
+            ->assertNotFound();
+
+        $this->actingAs($this->admin())
+            ->patch(route('admin.products.toggle-visibility', $product))
+            ->assertRedirect()
+            ->assertSessionHas('success', 'Đã hiển thị sản phẩm trên cửa hàng.');
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'is_active' => true,
+        ]);
+    }
+
+    public function test_admin_product_list_disables_delete_for_product_with_revenue(): void
+    {
+        $product = Product::factory()->create();
+        $order = OrderFactory::new()->create([
+            'status' => 'completed',
+            'payment_status' => 'paid',
+        ]);
+        OrderItemFactory::new()->for($order)->create([
+            'product_id' => $product->id,
+        ]);
+
+        $response = $this->actingAs($this->admin())
+            ->get(route('admin.products.index'));
+
+        $response->assertSee('title="Sản phẩm đã từng xuất hiện trong đơn hàng, không thể xóa"', false);
     }
 
     public function test_admin_can_update_and_remove_variants_without_replacing_kept_variant_ids(): void
@@ -498,7 +586,7 @@ class ProductManagementTest extends TestCase
         $this->assertDatabaseMissing('products', ['name' => 'Áo tải ảnh lỗi']);
     }
 
-    public function test_admin_deletes_product_images_from_r2_and_legacy_storage(): void
+    public function test_admin_soft_deletes_product_and_preserves_images_in_storage(): void
     {
         Storage::fake('r2');
         Storage::fake('public');
@@ -514,32 +602,11 @@ class ProductManagementTest extends TestCase
             ->delete(route('products.destroy', $product));
 
         $response->assertRedirectToRoute('products');
-        $this->assertDatabaseMissing('products', ['id' => $product->id]);
-        Storage::disk('r2')->assertMissing($imagePath);
-        Storage::disk('public')->assertMissing($imagePath);
-        $this->assertDatabaseMissing('product_images', ['id' => $galleryImage->id]);
-        Storage::disk('r2')->assertMissing($galleryPath);
-    }
-
-    public function test_admin_is_notified_when_a_product_image_cannot_be_deleted_from_r2(): void
-    {
-        Storage::fake('r2');
-        Storage::fake('public');
-        $imagePath = 'products/old-image.webp';
-        Storage::disk('r2')->put($imagePath, 'r2 image');
-        $product = Product::factory()->create(['image' => $imagePath]);
-        $disk = \Mockery::mock(Storage::disk('r2'))->makePartial();
-        $disk->shouldReceive('exists')->with($imagePath)->once()->andReturn(true);
-        $disk->shouldReceive('delete')->with($imagePath)->once()->andReturn(false);
-        Storage::set('r2', $disk);
-
-        $response = $this->actingAs($this->admin())
-            ->delete(route('products.destroy', $product));
-
-        $response->assertRedirectToRoute('products')
-            ->assertSessionHas('error', 'Sản phẩm đã xóa nhưng ảnh chưa thể xóa khỏi kho lưu trữ.');
-        $this->assertDatabaseMissing('products', ['id' => $product->id]);
+        $this->assertSoftDeleted($product);
         Storage::disk('r2')->assertExists($imagePath);
+        Storage::disk('public')->assertExists($imagePath);
+        $this->assertModelExists($galleryImage);
+        Storage::disk('r2')->assertExists($galleryPath);
     }
 
     public function test_admin_cannot_replace_a_product_image_with_one_over_the_size_limit(): void

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Models\Product;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -14,13 +15,19 @@ class AdminProductController extends Controller
         $keyword = $request->string('keyword')->trim()->toString();
         $categoryId = $request->integer('category_id');
         $stockStatus = $request->string('stock_status')->toString();
+        $visibility = $request->string('visibility')->toString();
         $sort = $request->string('sort')->toString();
 
         $products = Product::query()
             ->with('category')
             ->withSum('variants', 'stock')
+            ->withExists([
+                'orderItems as has_order_history',
+            ])
             ->when($keyword, fn ($query) => $query->where('name', 'like', '%'.$keyword.'%'))
             ->when($categoryId, fn ($query) => $query->where('category_id', $categoryId))
+            ->when($visibility === 'active', fn ($query) => $query->where('is_active', true))
+            ->when($visibility === 'hidden', fn ($query) => $query->where('is_active', false))
             ->when(
                 $stockStatus === 'out',
                 fn ($query) => $query->whereDoesntHave(
@@ -56,7 +63,21 @@ class AdminProductController extends Controller
             'keyword' => $keyword,
             'categoryId' => $categoryId,
             'stockStatus' => $stockStatus,
+            'visibility' => $visibility,
             'sort' => $sort,
         ]);
+    }
+
+    public function toggleVisibility(Product $product): RedirectResponse
+    {
+        $product->update([
+            'is_active' => ! $product->is_active,
+        ]);
+
+        $message = $product->is_active
+            ? 'Đã hiển thị sản phẩm trên cửa hàng.'
+            : 'Đã ẩn sản phẩm khỏi cửa hàng.';
+
+        return back()->with('success', $message);
     }
 }
