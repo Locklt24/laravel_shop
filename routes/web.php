@@ -97,6 +97,8 @@ Route::middleware('auth')->group(function () {
 Route::middleware(['auth', 'admin'])->group(function () {
     Route::get('/admin/san-pham', [AdminProductController::class, 'index'])
         ->name('admin.products.index');
+    Route::patch('/admin/san-pham/{product}/hien-thi', [AdminProductController::class, 'toggleVisibility'])
+        ->name('admin.products.toggle-visibility');
 
     Route::get('/admin', [AdminDashboardController::class, 'index'])
         ->name('admin.dashboard');

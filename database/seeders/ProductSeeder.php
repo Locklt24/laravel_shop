@@ -166,6 +166,10 @@ class ProductSeeder extends Seeder
         }
 
         $catalogPath = database_path('seeders/product-catalog.csv');
+        if (! is_file($catalogPath)) {
+            return;
+        }
+
         $handle = fopen($catalogPath, 'r');
 
         if ($handle === false) {

@@ -43,6 +43,11 @@
                     <option value="low" @selected($stockStatus === 'low')>Sắp hết hàng</option>
                     <option value="out" @selected($stockStatus === 'out')>Hết hàng</option>
                 </select>
+                <select name="visibility">
+                    <option value="">Tất cả trạng thái hiển thị</option>
+                    <option value="active" @selected($visibility === 'active')>Đang hiển thị</option>
+                    <option value="hidden" @selected($visibility === 'hidden')>Đã ẩn</option>
+                </select>
                 <select name="sort">
                     <option value="">Mới nhất</option>
                     <option value="price_asc" @selected($sort === 'price_asc')>Giá tăng dần</option>
@@ -50,7 +55,7 @@
                     <option value="name" @selected($sort === 'name')>Tên A-Z</option>
                 </select>
                 <button type="submit">Lọc</button>
-                @if ($keyword || $categoryId || $stockStatus || $sort)
+                @if ($keyword || $categoryId || $stockStatus || $visibility || $sort)
                     <a href="{{ route('admin.products.index') }}">Xóa lọc</a>
                 @endif
             </form>
@@ -95,13 +100,25 @@
                                     <td>{{ $product->category?->name ?? 'Chưa phân loại' }}</td>
                                     <td><strong>{{ number_format($product->price, 0, ',', '.') }}đ</strong></td>
                                     <td>{{ number_format($stock) }}</td>
-                                    <td><span class="admin-status admin-status--{{ $stockClass }}">{{ $stockStatusLabel }}</span></td>
+                                    <td>
+                                        <span class="admin-status admin-status--{{ $stockClass }}">{{ $stockStatusLabel }}</span>
+                                        <span class="admin-status admin-status--{{ $product->is_active ? 'completed' : 'cancelled' }}">
+                                            {{ $product->is_active ? 'Đang hiển thị' : 'Đã ẩn' }}
+                                        </span>
+                                    </td>
                                     <td>
                                         <div class="admin-table-actions">
                                             <a href="{{ route('products.edit', $product) }}">Sửa</a>
                                             <a href="{{ route('products.show', $product) }}">Xem</a>
-                                            @if ($product->has_revenue)
-                                                <button type="button" class="admin-action-disabled" aria-disabled="true" onclick="alert('Không thể xóa: Sản phẩm &quot;{{ addslashes($product->name) }}&quot; đã phát sinh doanh thu.')" title="Sản phẩm đã có doanh thu, không thể xóa">Xóa</button>
+                                            <form method="POST" action="{{ route('admin.products.toggle-visibility', $product) }}" onsubmit="return confirm('{{ $product->is_active ? 'Bạn có chắc muốn ẩn sản phẩm này?' : 'Bạn có chắc muốn hiển thị lại sản phẩm này?' }}')">
+                                                @csrf
+                                                @method('PATCH')
+                                                <button type="submit" class="admin-action-visibility">
+                                                    {{ $product->is_active ? 'Ẩn' : 'Hiển thị' }}
+                                                </button>
+                                            </form>
+                                            @if ($product->has_order_history)
+                                                <button type="button" class="admin-action-disabled" aria-disabled="true" onclick="alert('Không thể xóa: Sản phẩm &quot;{{ addslashes($product->name) }}&quot; đã từng xuất hiện trong đơn hàng.')" title="Sản phẩm đã từng xuất hiện trong đơn hàng, không thể xóa">Xóa</button>
                                             @else
                                                 <form method="POST" action="{{ route('products.destroy', $product) }}" onsubmit="return confirm('Bạn có chắc chắn muốn xóa sản phẩm &quot;{{ addslashes($product->name) }}&quot; không?\nSản phẩm sẽ được chuyển sang xóa mềm và ngừng hiển thị trên cửa hàng.')">
                                                     @csrf

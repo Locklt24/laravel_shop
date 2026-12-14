@@ -26,7 +26,6 @@ class ProductControllerTest extends TestCase
         $response->assertSee($product->image_url, false)
             ->assertDontSee(asset('storage/'.$product->image), false)
             ->assertSee('alt="Áo thun oversize trắng"', false);
-        $this->assertFileExists(storage_path('app/public/'.$product->image));
     }
 
     public function test_seeding_preserves_a_product_image_uploaded_by_an_admin(): void

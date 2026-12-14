@@ -4686,6 +4686,10 @@ body.shop-body {
     color: #888;
 }
 
+.admin-table-actions button.admin-action-visibility {
+    color: var(--accent-dark);
+}
+
 .admin-pagination {
     padding: 14px 20px;
 }
@@ -4719,7 +4723,7 @@ body.shop-body {
 
 .admin-product-filters {
     display: grid;
-    grid-template-columns: minmax(170px, 1.4fr) repeat(3, minmax(130px, 1fr)) auto auto;
+    grid-template-columns: minmax(170px, 1.4fr) repeat(4, minmax(130px, 1fr)) auto auto;
     align-items: center;
     gap: 8px;
     padding: 14px 20px;

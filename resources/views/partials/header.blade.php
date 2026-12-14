@@ -30,7 +30,7 @@
                     <a class="{{ request()->routeIs('admin.*') ? 'is-active' : '' }}" href="{{ route('admin.dashboard') }}">Quản lý</a>
                 @endif
                 <a class="{{ request()->routeIs('dashboard') ? 'is-active' : '' }}" href="{{ route('dashboard') }}">Tài khoản</a>
-                <form action="{{ route('logout') }}" method="POST">
+                <form action="{{ route('logout') }}" method="POST" onsubmit="return confirm('Bạn có chắc chắn muốn đăng xuất không?')">
                     @csrf
                     <button class="site-nav__logout" type="submit">Đăng xuất</button>
                 </form>

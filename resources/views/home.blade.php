@@ -21,7 +21,7 @@
                     <span>[ Ảnh chiến dịch ]</span>
                 </div>
             @endif
-            <span class="hero__badge">Bộ sưu tập mới</span>
+            
             <div class="hero__caption">
                 <strong>Everyday,<br>your way.</strong>
                 <span>01 / 03</span>

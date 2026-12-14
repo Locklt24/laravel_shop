@@ -175,12 +175,12 @@ class ProductManagementTest extends TestCase
             ->delete(route('products.destroy', $product));
 
         $response->assertRedirect()
-            ->assertSessionHas('error', 'Không thể xóa sản phẩm đã có doanh thu.');
+            ->assertSessionHas('error', 'Không thể xóa sản phẩm đã từng xuất hiện trong đơn hàng.');
         $this->assertModelExists($product);
         $this->assertNotSoftDeleted($product);
     }
 
-    public function test_admin_can_soft_delete_product_without_revenue(): void
+    public function test_admin_cannot_soft_delete_product_with_order_history_even_when_cancelled(): void
     {
         $product = Product::factory()->create();
         $order = OrderFactory::new()->create([
@@ -194,9 +194,39 @@ class ProductManagementTest extends TestCase
         $response = $this->actingAs($this->admin())
             ->delete(route('products.destroy', $product));
 
-        $response->assertRedirectToRoute('products')
-            ->assertSessionHas('success', 'Xóa sản phẩm thành công!');
-        $this->assertSoftDeleted($product);
+        $response->assertRedirect()
+            ->assertSessionHas('error', 'Không thể xóa sản phẩm đã từng xuất hiện trong đơn hàng.');
+        $this->assertNotSoftDeleted($product);
+    }
+
+    public function test_admin_can_hide_and_restore_product_visibility(): void
+    {
+        $product = Product::factory()->create(['is_active' => true]);
+
+        $this->actingAs($this->admin())
+            ->patch(route('admin.products.toggle-visibility', $product))
+            ->assertRedirect()
+            ->assertSessionHas('success', 'Đã ẩn sản phẩm khỏi cửa hàng.');
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'is_active' => false,
+        ]);
+        $this->get(route('products'))
+            ->assertDontSeeText($product->name);
+        auth()->logout();
+        $this->get(route('products.show', $product))
+            ->assertNotFound();
+
+        $this->actingAs($this->admin())
+            ->patch(route('admin.products.toggle-visibility', $product))
+            ->assertRedirect()
+            ->assertSessionHas('success', 'Đã hiển thị sản phẩm trên cửa hàng.');
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'is_active' => true,
+        ]);
     }
 
     public function test_admin_product_list_disables_delete_for_product_with_revenue(): void
@@ -213,7 +243,7 @@ class ProductManagementTest extends TestCase
         $response = $this->actingAs($this->admin())
             ->get(route('admin.products.index'));
 
-        $response->assertSee('title="Sản phẩm đã có doanh thu, không thể xóa"', false);
+        $response->assertSee('title="Sản phẩm đã từng xuất hiện trong đơn hàng, không thể xóa"', false);
     }
 
     public function test_admin_can_update_and_remove_variants_without_replacing_kept_variant_ids(): void

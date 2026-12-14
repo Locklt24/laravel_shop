@@ -16,3 +16,4 @@ storage/framework/views/*
 tests
 phpunit.xml
 .phpunit.result.cache
+deploy.sh

@@ -31,7 +31,7 @@
                     @if (auth()->user()->role === 'admin')
                         <a href="{{ route('admin.dashboard') }}">Quản trị cửa hàng</a>
                     @endif
-                    <form action="{{ route('logout') }}" method="POST">
+                    <form action="{{ route('logout') }}" method="POST" onsubmit="return confirm('Bạn có chắc chắn muốn đăng xuất không?')">
                         @csrf
                         <button type="submit">Đăng xuất</button>
                     </form>

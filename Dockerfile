@@ -45,4 +45,7 @@ RUN composer install \
 
 EXPOSE 80
 
-CMD ["sh", "-c", "php artisan optimize:clear && php artisan storage:link --force && if [ -n \"$R2_ACCESS_KEY_ID\" ] && [ -n \"$R2_SECRET_ACCESS_KEY\" ] && [ -n \"$R2_BUCKET\" ] && [ -n \"$R2_ENDPOINT\" ] && [ -n \"$R2_URL\" ]; then php artisan storage:sync-public-images-to-r2 || echo 'Warning: could not sync public images to R2'; fi && apache2-foreground"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+    CMD php -r '$socket = @fsockopen("127.0.0.1", 80, $errorNumber, $errorMessage, 2); if ($socket === false) { exit(1); } fclose($socket);'
+
+CMD ["sh", "-c", "php artisan optimize:clear && php artisan migrate --force && php artisan storage:link --force && if [ -n \"$R2_ACCESS_KEY_ID\" ] && [ -n \"$R2_SECRET_ACCESS_KEY\" ] && [ -n \"$R2_BUCKET\" ] && [ -n \"$R2_ENDPOINT\" ] && [ -n \"$R2_URL\" ]; then php artisan storage:sync-public-images-to-r2 || echo 'Warning: could not sync public images to R2'; fi && apache2-foreground"]

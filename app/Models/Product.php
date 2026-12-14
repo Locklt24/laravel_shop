@@ -28,7 +28,19 @@ class Product extends Model
         'stock',
         'image',
         'category_id',
+        'is_active',
     ];
+
+    protected $attributes = [
+        'is_active' => true,
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'is_active' => 'boolean',
+        ];
+    }
 
     public function variants(): HasMany
     {
@@ -58,6 +70,11 @@ class Product extends Model
                     ->orWhere('payment_status', 'paid');
             })
             ->exists();
+    }
+
+    public function hasOrderHistory(): bool
+    {
+        return $this->orderItems()->exists();
     }
 
     protected function imageUrl(): Attribute

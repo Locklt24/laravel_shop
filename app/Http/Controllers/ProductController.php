@@ -31,6 +31,7 @@ class ProductController extends Controller
         $sort = $request->string('sort')->toString();
 
         $products = Product::query()
+            ->where('is_active', true)
             ->with('category')
             ->withSum('variants', 'stock')
             ->when($keyword, function ($query) use ($keyword): void {
@@ -70,7 +71,12 @@ class ProductController extends Controller
 
         return view('products.index', [
             'products' => $products,
-            'categories' => Category::query()->withCount('products')->orderBy('name')->get(),
+            'categories' => Category::query()
+                ->withCount([
+                    'products as products_count' => fn ($query) => $query->where('is_active', true),
+                ])
+                ->orderBy('name')
+                ->get(),
             'colors' => ProductVariant::query()->select('color')->distinct()->orderBy('color')->pluck('color'),
             'sizes' => ProductVariant::query()->select('size')->distinct()->orderBy('size')->pluck('size'),
             'keyword' => $keyword,
@@ -86,6 +92,12 @@ class ProductController extends Controller
 
     public function show(Request $request, Product $product): View
     {
+        $isAdmin = $request->user()?->role === 'admin';
+
+        if (! $product->is_active && ! $isAdmin) {
+            abort(404);
+        }
+
         $product->load(['category', 'variants', 'galleryImages'])
             ->loadAvg('reviews', 'rating')
             ->loadCount('reviews');
@@ -145,6 +157,7 @@ class ProductController extends Controller
         $recentlyViewed = collect();
         if (count($recentlyViewedIds) > 1) {
             $recentlyViewed = Product::query()
+                ->where('is_active', true)
                 ->whereKey(array_slice($recentlyViewedIds, 1))
                 ->with('category')
                 ->withSum('variants', 'stock')
@@ -529,8 +542,8 @@ class ProductController extends Controller
 
     public function destroy(Product $product): RedirectResponse
     {
-        if ($product->hasRevenue()) {
-            return back()->with('error', 'Không thể xóa sản phẩm đã có doanh thu.');
+        if ($product->hasOrderHistory()) {
+            return back()->with('error', 'Không thể xóa sản phẩm đã từng xuất hiện trong đơn hàng.');
         }
 
         $product->delete();
