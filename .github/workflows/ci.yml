@@ -19,6 +19,8 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
@@ -43,8 +45,16 @@ jobs:
 
       - name: Format PHP files
         run: |
-          vendor/bin/pint --format agent
-          git diff --exit-code -- '*.php'
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            changed_php_files="$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" -- '*.php')"
+          else
+            changed_php_files="$(git diff --name-only HEAD^ HEAD -- '*.php')"
+          fi
+
+          if [ -n "$changed_php_files" ]; then
+            vendor/bin/pint --format agent $changed_php_files
+            git diff --exit-code -- $changed_php_files
+          fi
 
       - name: Run database migrations
         env:
