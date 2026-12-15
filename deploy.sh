@@ -21,6 +21,18 @@ if [ ! -f .env ]; then
     exit 1
 fi
 
+for REQUIRED_ENV in DB_PASSWORD DB_ROOT_PASSWORD; do
+    if ! grep -Eq "^${REQUIRED_ENV}=.+$" .env; then
+        echo "Missing required production variable: ${REQUIRED_ENV}" >&2
+        exit 1
+    fi
+done
+
+if ! docker compose -f "$COMPOSE_FILE" config --quiet; then
+    echo "docker-compose.yml configuration is invalid." >&2
+    exit 1
+fi
+
 if docker compose -f "$COMPOSE_FILE" images app >/dev/null 2>&1; then
     CURRENT_IMAGE="$(docker compose -f "$COMPOSE_FILE" images -q app)"
     if [ -n "$CURRENT_IMAGE" ]; then
@@ -38,19 +50,33 @@ set_env_image() {
 
 set_env_image "$IMAGE"
 
-if ! docker compose -f "$COMPOSE_FILE" pull app; then
-    echo "Could not pull application image." >&2
+if command -v timeout >/dev/null 2>&1; then
+    PULL_RESULT=0
+    timeout 10m docker compose -f "$COMPOSE_FILE" pull app || PULL_RESULT=$?
+else
+    PULL_RESULT=0
+    docker compose -f "$COMPOSE_FILE" pull app || PULL_RESULT=$?
+fi
+if [ "$PULL_RESULT" -ne 0 ]; then
+    echo "Could not pull application image (exit $PULL_RESULT)." >&2
     exit 1
 fi
 
 if ! docker compose -f "$COMPOSE_FILE" up -d --remove-orphans app; then
     echo "Could not start application container." >&2
+    docker compose -f "$COMPOSE_FILE" logs --tail=100 app >&2 || true
     exit 1
 fi
 
-for _ in $(seq 1 30); do
-    HEALTH="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$(docker compose -f "$COMPOSE_FILE" ps -q app)" 2>/dev/null || true)"
-    if [ "$HEALTH" = "healthy" ] || [ "$HEALTH" = "running" ]; then
+for _ in $(seq 1 60); do
+    APP_CONTAINER="$(docker compose -f "$COMPOSE_FILE" ps -q app)"
+    if [ -z "$APP_CONTAINER" ]; then
+        sleep 2
+        continue
+    fi
+
+    HEALTH="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$APP_CONTAINER" 2>/dev/null || true)"
+    if [ "$HEALTH" = "healthy" ]; then
         echo "Deployment successful."
         exit 0
     fi
@@ -58,6 +84,24 @@ for _ in $(seq 1 30); do
 done
 
 echo "New application image failed its health check. Rolling back." >&2
+docker compose -f "$COMPOSE_FILE" logs --tail=100 app >&2 || true
 set_env_image "$ROLLBACK_IMAGE"
-docker compose -f "$COMPOSE_FILE" up -d --remove-orphans app
+if ! docker compose -f "$COMPOSE_FILE" up -d --remove-orphans app; then
+    echo "Rollback could not start the previous application container." >&2
+    exit 1
+fi
+
+for _ in $(seq 1 15); do
+    APP_CONTAINER="$(docker compose -f "$COMPOSE_FILE" ps -q app)"
+    if [ -n "$APP_CONTAINER" ]; then
+        HEALTH="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$APP_CONTAINER" 2>/dev/null || true)"
+        if [ "$HEALTH" = "healthy" ]; then
+            echo "Rollback successful."
+            exit 1
+        fi
+    fi
+    sleep 2
+done
+
+echo "Rollback container did not become healthy." >&2
 exit 1
