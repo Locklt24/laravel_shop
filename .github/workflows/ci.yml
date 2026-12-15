@@ -46,9 +46,9 @@ jobs:
       - name: Format PHP files
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            changed_php_files="$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" -- '*.php')"
+            changed_php_files="$(git diff --diff-filter=ACMR --name-only "origin/${{ github.base_ref }}...HEAD" -- '*.php')"
           else
-            changed_php_files="$(git diff --name-only HEAD^ HEAD -- '*.php')"
+            changed_php_files="$(git diff --diff-filter=ACMR --name-only HEAD^ HEAD -- '*.php')"
           fi
 
           if [ -n "$changed_php_files" ]; then
