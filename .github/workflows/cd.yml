@@ -18,8 +18,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    name: Publish and deploy Docker image
+  publish:
+    name: Build and publish Docker image
     if: ${{ github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
 
@@ -33,10 +33,11 @@ jobs:
           ref: ${{ github.event.workflow_run.head_sha }}
 
       - name: Set image name
+        id: image
         shell: bash
         run: |
           IMAGE_NAME="${REGISTRY}/$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')"
-          echo "IMAGE_NAME=$IMAGE_NAME" >> "$GITHUB_ENV"
+          echo "name=$IMAGE_NAME" >> "$GITHUB_OUTPUT"
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
@@ -51,32 +52,45 @@ jobs:
           context: .
           push: true
           tags: |
-            ${{ env.IMAGE_NAME }}:${{ github.event.workflow_run.head_sha }}
-            ${{ env.IMAGE_NAME }}:latest
+            ${{ steps.image.outputs.name }}:${{ github.event.workflow_run.head_sha }}
+            ${{ steps.image.outputs.name }}:latest
 
-      - name: Upload deployment files
-        uses: appleboy/scp-action@v1
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USERNAME }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          port: ${{ secrets.VPS_PORT || '22' }}
-          timeout: 2m
-          command_timeout: 10m
-          source: "docker-compose.yml,deploy.sh"
-          target: ${{ secrets.VPS_DEPLOY_PATH }}
+  deploy:
+    name: Deploy to EC2
+    needs: publish
+    runs-on: [self-hosted, Linux, X64, ec2-prod]
 
-      - name: Deploy to VPS
-        uses: appleboy/ssh-action@v1
+    env:
+      DEPLOY_PATH: /opt/shop-laravel
+      REGISTRY: ghcr.io
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
         with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USERNAME }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          port: ${{ secrets.VPS_PORT || '22' }}
-          command_timeout: 30m
-          envs: IMAGE_NAME
-          script: |
-            cd "${{ secrets.VPS_DEPLOY_PATH }}"
-            echo '${{ secrets.GITHUB_TOKEN }}' | docker login ghcr.io -u '${{ github.actor }}' --password-stdin
-            chmod +x deploy.sh
-            DEPLOY_COMPOSE_FILE=docker-compose.yml ./deploy.sh "${IMAGE_NAME}:${{ github.event.workflow_run.head_sha }}"
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Set image name
+        id: image
+        shell: bash
+        run: |
+          IMAGE_NAME="${REGISTRY}/$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')"
+          echo "name=$IMAGE_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Copy deployment files
+        run: |
+          install -m 644 docker-compose.yml "$DEPLOY_PATH/docker-compose.yml"
+          install -m 755 deploy.sh "$DEPLOY_PATH/deploy.sh"
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Deploy image
+        shell: bash
+        run: |
+          cd "$DEPLOY_PATH"
+          DEPLOY_COMPOSE_FILE=docker-compose.yml ./deploy.sh "${{ steps.image.outputs.name }}:${{ github.event.workflow_run.head_sha }}"
