@@ -13,7 +13,9 @@ services:
     ports:
       - "127.0.0.1:8000:80"
     environment:
+      APP_NAME: ${APP_NAME:-Laravel}
       APP_URL: ${APP_URL:?Set APP_URL in .env}
+      APP_KEY: ${APP_KEY:?Set APP_KEY in .env}
       APP_ENV: ${APP_ENV:-production}
       APP_DEBUG: ${APP_DEBUG:-false}
       DB_CONNECTION: mysql
