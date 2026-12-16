@@ -19,11 +19,16 @@
     data-product-variant-manager
 >
     <div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-3">
-        <div>
-            <h2 class="h5 mb-1" id="product-variants-title">Màu sắc, kích cỡ và tồn kho</h2>
-            <p class="text-muted small mb-0">
-                Thêm từng tổ hợp màu và kích cỡ. Nếu sản phẩm không có phân loại, hãy xóa dòng trống.
-            </p>
+        <div class="d-flex align-items-start gap-3">
+            @if ($showStep ?? false)
+                <span class="admin-product-form__step">02</span>
+            @endif
+            <div>
+                <h2 class="h5 mb-1" id="product-variants-title">Màu sắc, kích cỡ và tồn kho</h2>
+                <p class="text-muted small mb-0">
+                    Thêm từng tổ hợp màu và kích cỡ. Nếu sản phẩm không có phân loại, hãy xóa dòng trống.
+                </p>
+            </div>
         </div>
         <button class="btn btn-outline-dark btn-sm" type="button" data-add-variant>
             + Thêm màu / size
