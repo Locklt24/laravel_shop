@@ -10,6 +10,7 @@ fi
 IMAGE="$1"
 COMPOSE_FILE="${DEPLOY_COMPOSE_FILE:-docker-compose.yml}"
 ROLLBACK_IMAGE="shop-laravel:rollback"
+ROLLBACK_AVAILABLE=0
 
 if [ ! -f "$COMPOSE_FILE" ]; then
     echo "Missing compose file: $COMPOSE_FILE" >&2
@@ -33,10 +34,13 @@ if ! docker compose -f "$COMPOSE_FILE" config --quiet; then
     exit 1
 fi
 
-if docker compose -f "$COMPOSE_FILE" images app >/dev/null 2>&1; then
-    CURRENT_IMAGE="$(docker compose -f "$COMPOSE_FILE" images -q app)"
-    if [ -n "$CURRENT_IMAGE" ]; then
+CURRENT_CONTAINER="$(docker compose -f "$COMPOSE_FILE" ps --status running -q app)"
+if [ -n "$CURRENT_CONTAINER" ]; then
+    CURRENT_HEALTH="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$CURRENT_CONTAINER" 2>/dev/null || true)"
+    if [ "$CURRENT_HEALTH" = "healthy" ]; then
+        CURRENT_IMAGE="$(docker inspect --format '{{.Image}}' "$CURRENT_CONTAINER")"
         docker tag "$CURRENT_IMAGE" "$ROLLBACK_IMAGE"
+        ROLLBACK_AVAILABLE=1
     fi
 fi
 
@@ -62,7 +66,7 @@ if [ "$PULL_RESULT" -ne 0 ]; then
     exit 1
 fi
 
-if ! docker compose -f "$COMPOSE_FILE" up -d --remove-orphans app; then
+if ! docker compose -f "$COMPOSE_FILE" up -d --no-build --remove-orphans app; then
     echo "Could not start application container." >&2
     docker compose -f "$COMPOSE_FILE" logs --tail=100 app >&2 || true
     exit 1
@@ -85,8 +89,14 @@ done
 
 echo "New application image failed its health check. Rolling back." >&2
 docker compose -f "$COMPOSE_FILE" logs --tail=100 app >&2 || true
+if [ "$ROLLBACK_AVAILABLE" -ne 1 ]; then
+    echo "No healthy previous application image is available for rollback." >&2
+    docker compose -f "$COMPOSE_FILE" stop app >/dev/null 2>&1 || true
+    exit 1
+fi
+
 set_env_image "$ROLLBACK_IMAGE"
-if ! docker compose -f "$COMPOSE_FILE" up -d --remove-orphans app; then
+if ! docker compose -f "$COMPOSE_FILE" up -d --no-build --remove-orphans app; then
     echo "Rollback could not start the previous application container." >&2
     exit 1
 fi
