@@ -13,6 +13,7 @@ use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
 use Tests\TestCase;
@@ -70,7 +71,77 @@ class CheckoutControllerTest extends TestCase
             ->assertSeeText('8625488888')
             ->assertSeeText('30.000đ')
             ->assertSee('value="Nguyen An"', false)
+            ->assertSee(route('checkout.review.store'), false);
+    }
+
+    public function test_reviews_order_details_without_creating_an_order_or_reducing_stock(): void
+    {
+        Storage::fake('r2');
+        $product = Product::factory()->create([
+            'name' => 'Cotton shirt',
+            'price' => 150000,
+            'image' => 'products/checkout-image.webp',
+        ]);
+        $variant = ProductVariant::factory()->for($product)->create([
+            'color' => 'Blue',
+            'size' => 'M',
+            'stock' => 12,
+        ]);
+        $this->actingAs(User::factory()->create())
+            ->withSession(['cart' => [$variant->id => $this->cartItem($variant, 2)]]);
+
+        $this->post(route('checkout.review.store'), $this->recipient())
+            ->assertRedirectToRoute('checkout.review');
+
+        $response = $this->get(route('checkout.review'));
+
+        $response->assertSeeText('Xem lại đơn hàng')
+            ->assertSeeText('Nguyen An')
+            ->assertSeeText('0901234567')
+            ->assertSeeText('12 Nguyễn Trãi, Phường Sài Gòn, TP. Hồ Chí Minh')
+            ->assertSeeText('Thanh toán khi nhận hàng')
+            ->assertSeeText('Cotton shirt')
+            ->assertSeeText('Blue')
+            ->assertSeeText('M')
+            ->assertSeeText('330.000đ')
             ->assertSee(route('checkout.store'), false);
+        $this->assertDatabaseEmpty('orders');
+        $this->assertDatabaseEmpty('order_items');
+        $this->assertDatabaseHas('product_variants', ['id' => $variant->id, 'stock' => 12]);
+    }
+
+    public function test_requires_review_before_order_confirmation(): void
+    {
+        $variant = ProductVariant::factory()->create();
+        $this->actingAs(User::factory()->create())
+            ->withSession(['cart' => [$variant->id => $this->cartItem($variant)]]);
+
+        $response = $this->post(route('checkout.store'), $this->recipient());
+
+        $response->assertRedirectToRoute('checkout.create')
+            ->assertSessionHas('error', 'Vui lòng nhập lại thông tin giao hàng trước khi xác nhận.');
+        $this->assertDatabaseEmpty('orders');
+        $this->assertDatabaseHas('product_variants', ['id' => $variant->id, 'stock' => 12]);
+    }
+
+    public function test_requires_a_new_review_when_product_price_changes_before_confirmation(): void
+    {
+        $product = Product::factory()->create(['price' => 150000]);
+        $variant = ProductVariant::factory()->for($product)->create(['stock' => 12]);
+        $this->actingAs(User::factory()->create())
+            ->withSession(['cart' => [$variant->id => $this->cartItem($variant, 2)]]);
+        $this->post(route('checkout.review.store'), $this->recipient())
+            ->assertRedirectToRoute('checkout.review');
+        $this->get(route('checkout.review'))->assertOk();
+        $product->update(['price' => 175000]);
+
+        $response = $this->post(route('checkout.store'));
+
+        $response->assertSessionHasErrors([
+            'cart' => 'Giá sản phẩm đã thay đổi. Vui lòng kiểm tra lại đơn hàng trước khi xác nhận.',
+        ]);
+        $this->assertDatabaseEmpty('orders');
+        $this->assertDatabaseHas('product_variants', ['id' => $variant->id, 'stock' => 12]);
     }
 
     public function test_creates_variant_order_snapshots_using_database_prices_and_reduces_only_variant_stock(): void
@@ -86,7 +157,7 @@ class CheckoutControllerTest extends TestCase
         $cartItem['price'] = 1;
         $this->actingAs($user)->withSession(['cart' => [$variant->id => $cartItem]]);
 
-        $response = $this->post(route('checkout.store'), [
+        $response = $this->submitCheckout([
             ...$this->recipient(),
             'user_id' => User::factory()->create()->id,
             'total_amount' => 1,
@@ -129,8 +200,8 @@ class CheckoutControllerTest extends TestCase
     {
         $user = User::factory()->create();
         $variant = ProductVariant::factory()->create(['color' => 'Blue', 'size' => 'M']);
-        $this->actingAs($user)->withSession(['cart' => [$variant->id => $this->cartItem($variant, 2)]])
-            ->post(route('checkout.store'), $this->recipient());
+        $this->actingAs($user)->withSession(['cart' => [$variant->id => $this->cartItem($variant, 2)]]);
+        $this->submitCheckout($this->recipient());
         $order = Order::sole();
         $variant->update(['color' => 'Green', 'size' => 'XL']);
         $variant->product->update(['name' => 'Renamed product', 'price' => 200000]);
@@ -160,7 +231,7 @@ class CheckoutControllerTest extends TestCase
         ];
         $this->actingAs($user)->withSession(['cart' => $cart]);
 
-        $response = $this->post(route('checkout.store'), $this->recipient());
+        $response = $this->submitCheckout($this->recipient());
 
         $response->assertSessionHasErrors(['cart' => 'Một sản phẩm trong giỏ đã hết hàng hoặc không còn hợp lệ.'])
             ->assertSessionHas('cart', $cart);
@@ -177,7 +248,7 @@ class CheckoutControllerTest extends TestCase
         $variant->delete();
         $this->actingAs(User::factory()->create())->withSession(['cart' => $cart]);
 
-        $response = $this->post(route('checkout.store'), $this->recipient());
+        $response = $this->submitCheckout($this->recipient());
 
         $response->assertSessionHasErrors(['cart' => 'Một sản phẩm trong giỏ đã hết hàng hoặc không còn hợp lệ.'])
             ->assertSessionHas('cart', $cart);
@@ -204,7 +275,7 @@ class CheckoutControllerTest extends TestCase
         });
 
         try {
-            $response = $this->post(route('checkout.store'), $this->recipient());
+            $response = $this->submitCheckout($this->recipient());
         } finally {
             OrderItem::setEventDispatcher($eventDispatcher);
         }
@@ -233,7 +304,7 @@ class CheckoutControllerTest extends TestCase
         $cartItem['quantity'] = $quantity;
         $this->actingAs(User::factory()->create())->withSession(['cart' => [$variant->id => $cartItem]]);
 
-        $response = $this->post(route('checkout.store'), $this->recipient());
+        $response = $this->post(route('checkout.review.store'), $this->recipient());
 
         $response->assertSessionHasErrors(['cart' => 'Một sản phẩm trong giỏ đã hết hàng hoặc không còn hợp lệ.']);
         $this->assertDatabaseEmpty('orders');
@@ -248,7 +319,7 @@ class CheckoutControllerTest extends TestCase
         unset($cartItem['quantity']);
         $this->actingAs(User::factory()->create())->withSession(['cart' => [$variant->id => $cartItem]]);
 
-        $response = $this->post(route('checkout.store'), $this->recipient());
+        $response = $this->post(route('checkout.review.store'), $this->recipient());
 
         $response->assertSessionHasErrors(['cart']);
         $this->assertDatabaseEmpty('orders');
@@ -259,7 +330,7 @@ class CheckoutControllerTest extends TestCase
     {
         $this->actingAs(User::factory()->create());
 
-        $response = $this->post(route('checkout.store'), $this->recipient());
+        $response = $this->post(route('checkout.review.store'), $this->recipient());
 
         $response->assertRedirectToRoute('cart.index')
             ->assertSessionHas('error', 'Giỏ hàng đang trống.');
@@ -271,7 +342,7 @@ class CheckoutControllerTest extends TestCase
         $variant = ProductVariant::factory()->create();
         $this->actingAs(User::factory()->create())->withSession(['cart' => [$variant->id => $this->cartItem($variant)]]);
 
-        $response = $this->post(route('checkout.store'), []);
+        $response = $this->post(route('checkout.review.store'), []);
 
         $response->assertSessionHasErrors([
             'receiver_name',
@@ -291,7 +362,7 @@ class CheckoutControllerTest extends TestCase
         $this->actingAs(User::factory()->create())
             ->withSession(['cart' => [$variant->id => $this->cartItem($variant)]]);
 
-        $response = $this->post(route('checkout.store'), [
+        $response = $this->post(route('checkout.review.store'), [
             ...$this->recipient(),
             'province' => 'Bà Rịa - Vũng Tàu',
         ]);
@@ -309,11 +380,12 @@ class CheckoutControllerTest extends TestCase
     {
         $variant = ProductVariant::factory()->create();
         $this->actingAs(User::factory()->create())
-            ->withSession(['cart' => [$variant->id => $this->cartItem($variant)]])
-            ->post(route('checkout.store'), [
-                ...$this->recipient(),
-                'payment_method' => $paymentMethod,
-            ])
+            ->withSession(['cart' => [$variant->id => $this->cartItem($variant)]]);
+
+        $this->submitCheckout([
+            ...$this->recipient(),
+            'payment_method' => $paymentMethod,
+        ])
             ->assertRedirect();
 
         $this->assertDatabaseHas('orders', [
@@ -335,7 +407,7 @@ class CheckoutControllerTest extends TestCase
         $this->actingAs($user)
             ->withSession(['cart' => [$variant->id => $this->cartItem($variant)]]);
 
-        $this->post(route('checkout.store'), $this->recipient())
+        $this->submitCheckout($this->recipient())
             ->assertRedirect();
 
         $this->assertDatabaseHas('orders', [
@@ -350,7 +422,7 @@ class CheckoutControllerTest extends TestCase
         $variant = ProductVariant::factory()->create();
         $this->actingAs(User::factory()->create())
             ->withSession(['cart' => [$variant->id => $this->cartItem($variant)]])
-            ->post(route('checkout.store'), [
+            ->post(route('checkout.review.store'), [
                 ...$this->recipient(),
                 'payment_method' => 'crypto',
             ])
@@ -371,7 +443,7 @@ class CheckoutControllerTest extends TestCase
         $variant = ProductVariant::factory()->create();
         $this->withSession(['cart' => [$variant->id => $this->cartItem($variant)]]);
 
-        $response = $this->post(route('checkout.store'), $this->recipient());
+        $response = $this->post(route('checkout.review.store'), $this->recipient());
 
         $response->assertRedirectToRoute('login');
         $this->assertDatabaseEmpty('orders');
@@ -393,8 +465,8 @@ class CheckoutControllerTest extends TestCase
         $customer = User::factory()->create();
         $variant = ProductVariant::factory()->create(['stock' => 10]);
         $this->actingAs($customer)
-            ->withSession(['cart' => [$variant->id => $this->cartItem($variant, 2)]])
-            ->post(route('checkout.store'), $this->recipient());
+            ->withSession(['cart' => [$variant->id => $this->cartItem($variant, 2)]]);
+        $this->submitCheckout($this->recipient());
         $order = Order::sole();
 
         $this->assertDatabaseHas('product_variants', ['id' => $variant->id, 'stock' => 8]);
@@ -442,7 +514,7 @@ class CheckoutControllerTest extends TestCase
         $this->actingAs($user)
             ->withSession(['cart' => [$variant->id => $this->cartItem($variant)]]);
 
-        $this->post(route('checkout.store'), $this->recipient())
+        $this->submitCheckout($this->recipient())
             ->assertRedirect();
 
         $order = Order::sole();
@@ -460,7 +532,7 @@ class CheckoutControllerTest extends TestCase
         $this->actingAs(User::factory()->create())
             ->withSession(['cart' => [$variant->id => $this->cartItem($variant, 2)]]);
 
-        $this->post(route('checkout.store'), $this->recipient())
+        $this->submitCheckout($this->recipient())
             ->assertSessionHasErrors(['cart']);
 
         Mail::assertNothingQueued();
@@ -480,6 +552,15 @@ class CheckoutControllerTest extends TestCase
             'shipping_note' => 'Gọi trước khi giao',
             'payment_method' => 'cod',
         ];
+    }
+
+    private function submitCheckout(array $data): TestResponse
+    {
+        $this->post(route('checkout.review.store'), $data)
+            ->assertRedirectToRoute('checkout.review');
+        $this->get(route('checkout.review'))->assertOk();
+
+        return $this->post(route('checkout.store'));
     }
 
     /**
