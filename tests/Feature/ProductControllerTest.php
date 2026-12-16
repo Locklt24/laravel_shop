@@ -186,6 +186,27 @@ class ProductControllerTest extends TestCase
             ->assertSeeText('Tất cả sản phẩm');
     }
 
+    public function test_product_search_returns_matching_products(): void
+    {
+        $matchingProduct = Product::factory()->create(['name' => 'Áo thun trắng']);
+        $otherProduct = Product::factory()->create(['name' => 'Quần jean xanh']);
+
+        $this->get(route('products', ['keyword' => 'Áo thun']))
+            ->assertOk()
+            ->assertSeeText($matchingProduct->name)
+            ->assertDontSeeText($otherProduct->name);
+    }
+
+    public function test_product_search_shows_an_empty_state_when_no_product_matches(): void
+    {
+        Product::factory()->create(['name' => 'Áo thun trắng']);
+
+        $this->get(route('products', ['keyword' => 'Sản phẩm không tồn tại']))
+            ->assertOk()
+            ->assertSeeText('Chưa tìm thấy sản phẩm phù hợp')
+            ->assertSeeText('Thử thay đổi bộ lọc hoặc xem toàn bộ sản phẩm.');
+    }
+
     public function test_showing_a_product_tracks_recently_viewed_products_in_session(): void
     {
         $first = Product::factory()->create(['name' => 'Sản phẩm đầu']);
