@@ -36,9 +36,12 @@ class AdminOrderController extends Controller
 
     public function edit(Order $order): View
     {
+        $order->load(['user', 'items']);
+
         return view('admin.orders.edit', [
             'order' => $order,
             'allowedTransitions' => self::ALLOWED_TRANSITIONS[$order->status] ?? [],
+            'itemsSubtotal' => $order->items->sum('subtotal'),
         ]);
     }
 

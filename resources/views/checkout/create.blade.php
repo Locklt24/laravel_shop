@@ -6,7 +6,7 @@
     <section class="checkout-page">
         <div class="checkout-heading">
             <div>
-                <span class="eyebrow">Bước cuối cùng</span>
+                <span class="eyebrow">Bước 2 trên 3</span>
                 <h1>Thanh toán</h1>
                 <p>Điền thông tin giao hàng để chúng tôi gửi đơn đến bạn.</p>
             </div>
@@ -28,7 +28,7 @@
             <li class="checkout-progress__line" aria-hidden="true"></li>
             <li class="checkout-progress__step">
                 <span aria-hidden="true">3</span>
-                <span>Hoàn tất</span>
+                <span>Xác nhận</span>
             </li>
         </ol>
 
@@ -41,7 +41,7 @@
         @enderror
 
         <div class="checkout-layout">
-            <form class="checkout-form" action="{{ route('checkout.store') }}" method="POST">
+            <form class="checkout-form" action="{{ route('checkout.review.store') }}" method="POST">
                 @csrf
 
                 <section class="checkout-card" aria-labelledby="checkout-recipient-title">
@@ -60,7 +60,7 @@
                                 id="receiver_name"
                                 type="text"
                                 name="receiver_name"
-                                value="{{ old('receiver_name', auth()->user()->name) }}"
+                                value="{{ old('receiver_name', $checkoutDetails['receiver_name'] ?? auth()->user()->name) }}"
                                 autocomplete="name"
                                 maxlength="255"
                                 required
@@ -78,7 +78,7 @@
                                 id="phone"
                                 type="tel"
                                 name="phone"
-                                value="{{ old('phone') }}"
+                                value="{{ old('phone', $checkoutDetails['phone'] ?? '') }}"
                                 autocomplete="tel"
                                 maxlength="20"
                                 inputmode="tel"
@@ -97,7 +97,7 @@
                                 id="address"
                                 type="text"
                                 name="address"
-                                value="{{ old('address') }}"
+                                value="{{ old('address', $checkoutDetails['address'] ?? '') }}"
                                 autocomplete="street-address"
                                 maxlength="160"
                                 placeholder="Ví dụ: 12 Nguyễn Trãi"
@@ -114,7 +114,7 @@
                             <label for="province">Tỉnh/Thành phố <span aria-hidden="true">*</span></label>
                             <div
                                 x-data="provincePicker"
-                                x-init="await init(@js(asset('data/vietnam-provinces.json')), @js(old('province', '')))"
+                                x-init="await init(@js(asset('data/vietnam-provinces.json')), @js(old('province', $checkoutDetails['province'] ?? '')))"
                             >
                                 <select
                                     id="province"
@@ -135,13 +135,13 @@
 
                         <div class="checkout-field @error('ward') has-error @enderror">
                             <label for="ward">Phường/Xã/Đặc khu <span aria-hidden="true">*</span></label>
-                            <input id="ward" name="ward" value="{{ old('ward') }}" autocomplete="address-level2" maxlength="100" placeholder="Ví dụ: Phường Sài Gòn" required>
+                            <input id="ward" name="ward" value="{{ old('ward', $checkoutDetails['ward'] ?? '') }}" autocomplete="address-level2" maxlength="100" placeholder="Ví dụ: Phường Sài Gòn" required>
                             @error('ward') <span class="checkout-field__error">{{ $message }}</span> @enderror
                         </div>
 
                         <div class="checkout-field @error('shipping_note') has-error @enderror">
                             <label for="shipping_note">Ghi chú giao hàng</label>
-                            <input id="shipping_note" name="shipping_note" value="{{ old('shipping_note') }}" maxlength="500" placeholder="Ví dụ: Gọi trước khi giao">
+                            <input id="shipping_note" name="shipping_note" value="{{ old('shipping_note', $checkoutDetails['shipping_note'] ?? '') }}" maxlength="500" placeholder="Ví dụ: Gọi trước khi giao">
                             @error('shipping_note') <span class="checkout-field__error">{{ $message }}</span> @enderror
                         </div>
                     </div>
@@ -163,11 +163,11 @@
 
                     <div class="checkout-payment-options">
                         <label>
-                            <input type="radio" name="payment_method" value="cod" @checked(old('payment_method', 'cod') === 'cod')>
+                            <input type="radio" name="payment_method" value="cod" @checked(old('payment_method', $checkoutDetails['payment_method'] ?? 'cod') === 'cod')>
                             <span><strong>Thanh toán khi nhận hàng</strong><small>Thanh toán tiền mặt cho nhân viên giao hàng.</small></span>
                         </label>
                         <label>
-                            <input type="radio" name="payment_method" value="bank_transfer" @checked(old('payment_method') === 'bank_transfer')>
+                            <input type="radio" name="payment_method" value="bank_transfer" @checked(old('payment_method', $checkoutDetails['payment_method'] ?? '') === 'bank_transfer')>
                             <span><strong>Chuyển khoản ngân hàng</strong><small>Shop xác nhận thủ công sau khi nhận được chuyển khoản.</small></span>
                         </label>
                     </div>
@@ -186,7 +186,7 @@
                 </section>
 
                 <button class="button button--dark checkout-submit" type="submit">
-                    Xác nhận đặt hàng <span aria-hidden="true">→</span>
+                    Tiếp tục xem lại đơn hàng <span aria-hidden="true">→</span>
                 </button>
             </form>
 

@@ -149,8 +149,15 @@ Route::middleware(EnsureVariantCart::class)->group(function (): void {
         Route::get('/thanh-toan', [CheckoutController::class, 'create'])
             ->name('checkout.create');
 
-        Route::post('/thanh-toan', [CheckoutController::class, 'store'])
+        Route::get('/thanh-toan/xem-lai', [CheckoutController::class, 'showReview'])
+            ->name('checkout.review');
+
+        Route::post('/thanh-toan/xem-lai', [CheckoutController::class, 'review'])
+            ->name('checkout.review.store');
+
+        Route::post('/thanh-toan/xac-nhan', [CheckoutController::class, 'store'])
             ->name('checkout.store');
+
     });
 });
 

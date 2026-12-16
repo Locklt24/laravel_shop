@@ -69,15 +69,17 @@ class AdminOrderControllerTest extends TestCase
                 'price' => $variant->product->price,
                 'image' => null,
                 'quantity' => 2,
-            ]]])
-            ->post(route('checkout.store'), [
-                'receiver_name' => 'Nguyen An',
-                'phone' => '0901234567',
-                'address' => '123 Le Loi',
-                'province' => 'TP. Hồ Chí Minh',
-                'ward' => 'Phường Sài Gòn',
-                'payment_method' => 'cod',
-            ]);
+            ]]]);
+        $this->post(route('checkout.review.store'), [
+            'receiver_name' => 'Nguyen An',
+            'phone' => '0901234567',
+            'address' => '123 Le Loi',
+            'province' => 'TP. Hồ Chí Minh',
+            'ward' => 'Phường Sài Gòn',
+            'payment_method' => 'cod',
+        ])->assertRedirectToRoute('checkout.review');
+        $this->get(route('checkout.review'))->assertOk();
+        $this->post(route('checkout.store'));
         $order = Order::sole();
         $this->assertDatabaseHas('product_variants', ['id' => $variant->id, 'stock' => 10]);
         $this->actingAs(User::factory()->create(['role' => 'admin']));
@@ -152,6 +154,53 @@ class AdminOrderControllerTest extends TestCase
             ->assertSee('value="cancelled"', false)
             ->assertSee(route('admin.products.index'), false)
             ->assertDontSeeText('Chờ xác nhận');
+    }
+
+    public function test_order_edit_page_shows_delivery_payment_and_item_details_for_admin(): void
+    {
+        $customer = User::factory()->create([
+            'name' => 'Nguyen An',
+            'email' => 'an@example.com',
+        ]);
+        $order = OrderFactory::new()->for($customer)->create([
+            'code' => 'DH-REVIEW-001',
+            'receiver_name' => 'Tran Binh',
+            'phone' => '0901234567',
+            'address' => '12 Nguyễn Trãi, Phường Sài Gòn, TP. Hồ Chí Minh',
+            'province' => 'TP. Hồ Chí Minh',
+            'ward' => 'Phường Sài Gòn',
+            'shipping_note' => 'Gọi trước khi giao',
+            'total_amount' => 330000,
+            'payment_method' => 'bank_transfer',
+            'payment_status' => 'pending',
+            'shipping_fee' => 30000,
+        ]);
+        OrderItemFactory::new()->for($order)->create([
+            'product_name' => 'Cotton shirt',
+            'color' => 'Blue',
+            'size' => 'M',
+            'price' => 150000,
+            'quantity' => 2,
+            'subtotal' => 300000,
+        ]);
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+
+        $response = $this->get(route('admin.orders.edit', $order));
+
+        $response->assertSeeText('DH-REVIEW-001')
+            ->assertSeeText('an@example.com')
+            ->assertSeeText('Tran Binh')
+            ->assertSeeText('0901234567')
+            ->assertSeeText('12 Nguyễn Trãi, Phường Sài Gòn, TP. Hồ Chí Minh')
+            ->assertSeeText('Gọi trước khi giao')
+            ->assertSeeText('Chuyển khoản ngân hàng')
+            ->assertSeeText('Chưa thanh toán')
+            ->assertSeeText('Cotton shirt')
+            ->assertSeeText('Màu Blue / Size M')
+            ->assertSeeText('150.000đ × 2')
+            ->assertSeeText('300.000đ')
+            ->assertSeeText('30.000đ')
+            ->assertSeeText('330.000đ');
     }
 
     public function test_order_edit_form_explains_when_status_cannot_be_changed_further(): void
