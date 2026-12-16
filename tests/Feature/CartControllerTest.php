@@ -136,6 +136,19 @@ class CartControllerTest extends TestCase
         $response->assertSessionHas('cart', [$redVariant->id => $this->cartItem($redVariant)]);
     }
 
+    public function test_removing_the_last_cart_item_displays_the_empty_cart_state(): void
+    {
+        $variant = ProductVariant::factory()->create();
+        $this->withSession(['cart' => [$variant->id => $this->cartItem($variant)]]);
+
+        $this->delete(route('cart.remove', $variant))
+            ->assertSessionHas('cart', []);
+
+        $this->get(route('cart.index'))
+            ->assertOk()
+            ->assertSeeText('Giỏ hàng đang chờ bạn');
+    }
+
     public function test_displays_selected_color_and_size_in_the_cart(): void
     {
         $variant = ProductVariant::factory()->create(['color' => 'Purple', 'size' => 'XL']);
